@@ -1,0 +1,31 @@
+import { Database, History, Moon, RotateCcw, Save, ShieldCheck, Sun, Type } from "lucide-react";
+import { useAppStore } from "../store/AppStore";
+import { Button, PageHeader, Panel, Segmented, Select, Toggle } from "./ui";
+
+const FONT_OPTIONS = [
+  { value: "geist-mono", label: "Geist Mono" },
+  { value: "inter", label: "Inter" },
+  { value: "poppins", label: "Poppins" },
+  { value: "roboto", label: "Roboto" },
+  { value: "source-sans", label: "Source Sans 3" },
+] as const;
+
+const FONT_SIZE_OPTIONS = [
+  { value: "14", label: "14 px — Pequena" },
+  { value: "16", label: "16 px — Padrão" },
+  { value: "18", label: "18 px — Grande" },
+] as const;
+
+export function SettingsView() {
+  const store = useAppStore();
+  const { preferences } = store.state;
+  return <div className="page settings-page"><PageHeader eyebrow="Appxios" title="Configurações" description="Preferências locais deste dispositivo." actions={<Button icon={Save} onClick={() => store.addToast("success", "Preferências salvas")}>Salvar alterações</Button>} />
+    <div className="settings-grid">
+      <Panel className="settings-card appearance-settings-card"><header><span><Sun /><Moon /></span><div><strong>Aparência</strong><p>Escolha como o Appxios é exibido.</p></div></header><Segmented items={[{ value: "light", label: "Claro" }, { value: "dark", label: "Escuro" }, { value: "system", label: "Sistema" }]} value={preferences.theme} onChange={(theme) => store.updatePreferences({ theme })} /></Panel>
+      <Panel className="settings-card typography-settings-card"><header><span><Type /></span><div><strong>Tipografia</strong><p>Personalize a fonte e o tamanho dos textos do aplicativo.</p></div></header><div className="setting-row"><span><strong>Família da fonte</strong><p>Cinco opções gratuitas para toda a interface.</p></span><Select value={preferences.fontFamily} ariaLabel="Família da fonte" options={FONT_OPTIONS} onChange={(fontFamily) => store.updatePreferences({ fontFamily })} /></div><div className="setting-row"><span><strong>Tamanho da fonte</strong><p>Ajusta proporcionalmente textos auxiliares e títulos.</p></span><Select value={preferences.fontSize} ariaLabel="Tamanho da fonte" options={FONT_SIZE_OPTIONS} onChange={(fontSize) => store.updatePreferences({ fontSize })} /></div></Panel>
+      <Panel className="settings-card security-settings-card"><header><span><ShieldCheck /></span><div><strong>Segurança</strong><p>Proteções para ações destrutivas.</p></div></header><div className="setting-row"><span><strong>Confirmar antes de excluir</strong><p>Solicita confirmação para dados permanentes.</p></span><Toggle checked={preferences.confirmDelete} onChange={(confirmDelete) => store.updatePreferences({ confirmDelete })} label="Confirmar antes de excluir" /></div></Panel>
+      <Panel className="settings-card history-settings-card"><header><span><History /></span><div><strong>Histórico</strong><p>Controle os registros de execução.</p></div></header><div className="setting-row"><span><strong>Salvar histórico</strong><p>Mantém até 500 execuções neste dispositivo.</p></span><Toggle checked={preferences.saveHistory} onChange={(saveHistory) => store.updatePreferences({ saveHistory })} label="Salvar histórico" /></div></Panel>
+      <Panel className="settings-card storage-settings-card"><header><span><Database /></span><div><strong>Armazenamento local</strong><p>Workspaces, coleções e preferências persistentes.</p></div></header><div className="storage-meter"><div><span style={{ width: `${Math.min(100, JSON.stringify(store.state).length / 5000)}%` }} /></div><small>{(new Blob([JSON.stringify(store.state)]).size / 1024).toFixed(1)} KB em uso</small></div><Button tone="danger" icon={RotateCcw} onClick={() => window.confirm("Apagar todos os dados locais do Appxios?") && store.resetLocalData()}>Redefinir dados locais</Button></Panel>
+    </div>
+  </div>;
+}
