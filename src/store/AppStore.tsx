@@ -15,6 +15,7 @@ import type {
 import { blankRow, initialState, makeMockRoute, makeRequest, noAuth } from "../lib/defaults";
 import { createId } from "../lib/id";
 import { parseCollectionImport } from "../lib/importExport";
+import { isKnownTheme } from "../lib/themes";
 
 const STORAGE_KEY = "apexios:state:v1";
 const LEGACY_STORAGE_KEY = "appxios:state:v1";
@@ -28,12 +29,16 @@ function loadState(): PersistedState {
       localStorage.setItem(STORAGE_KEY, raw);
       localStorage.removeItem(LEGACY_STORAGE_KEY);
     }
+    const preferences = { ...initialState.preferences, ...saved.preferences };
+    if (!isKnownTheme(preferences.theme)) {
+      preferences.theme = initialState.preferences.theme;
+    }
     return {
       ...initialState,
       ...saved,
       mockServers: saved.mockServers ?? [],
       activeMockServerId: saved.activeMockServerId ?? null,
-      preferences: { ...initialState.preferences, ...saved.preferences },
+      preferences,
       version: 1,
     };
   } catch {

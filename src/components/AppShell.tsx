@@ -13,6 +13,7 @@ import {
   Sun,
 } from "lucide-react";
 import type { AppView } from "../types";
+import { isDarkScheme, themeForModeChange } from "../lib/themes";
 import { useAppStore } from "../store/AppStore";
 import { Toasts } from "./ui";
 import { ImportDialog } from "./ImportDialog";
@@ -28,7 +29,8 @@ const NAV: Array<{ view: AppView; label: string; icon: typeof House }> = [
 export function AppShell({ view, onViewChange, context, children }: { view: AppView; onViewChange: (view: AppView) => void; context: ReactNode; children: ReactNode }) {
   const { state, updatePreferences, toasts, dismissToast } = useAppStore();
   const [isImportOpen, setIsImportOpen] = useState(false);
-  const isDarkTheme = state.preferences.theme === "dark" || (state.preferences.theme === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches);
+  const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+  const isDarkTheme = isDarkScheme(state.preferences.theme, prefersDark);
 
   return (
     <div className="desktop-canvas">
@@ -42,7 +44,14 @@ export function AppShell({ view, onViewChange, context, children }: { view: AppV
             ))}
           </nav>
           <div className="rail-bottom">
-            <button className="theme-toggle-button" onClick={() => updatePreferences({ theme: isDarkTheme ? "light" : "dark" })} aria-label={isDarkTheme ? "Ativar tema claro" : "Ativar tema escuro"} title={isDarkTheme ? "Tema claro" : "Tema escuro"}>
+            <button
+              className="theme-toggle-button"
+              onClick={() => updatePreferences({
+                theme: themeForModeChange(state.preferences.theme, isDarkTheme ? "light" : "dark", prefersDark),
+              })}
+              aria-label={isDarkTheme ? "Ativar tema claro" : "Ativar tema escuro"}
+              title={isDarkTheme ? "Tema claro" : "Tema escuro"}
+            >
               {isDarkTheme ? <Sun size={20} strokeWidth={1.8} /> : <Moon size={20} strokeWidth={1.8} />}
             </button>
             <button className={view === "settings" ? "is-active" : ""} onClick={() => onViewChange("settings")} aria-label="Configurações" title="Configurações"><Settings size={20} /></button>

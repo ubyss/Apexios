@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import type { AppView, Preferences } from "./types";
+import { getThemeDefinition, resolveThemeId } from "./lib/themes";
 import { useAppStore } from "./store/AppStore";
 import { Onboarding } from "./components/Onboarding";
 import { AppShell } from "./components/AppShell";
@@ -29,7 +30,10 @@ export function App() {
     const root = document.documentElement;
     const query = window.matchMedia("(prefers-color-scheme: dark)");
     const applyTheme = () => {
-      root.dataset.theme = state.preferences.theme === "system" ? (query.matches ? "dark" : "light") : state.preferences.theme;
+      const resolved = resolveThemeId(state.preferences.theme, query.matches);
+      const definition = getThemeDefinition(resolved);
+      root.dataset.theme = resolved;
+      root.dataset.themeScheme = definition.scheme;
     };
     applyTheme();
     query.addEventListener("change", applyTheme);

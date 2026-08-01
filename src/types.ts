@@ -124,8 +124,23 @@ export interface HistoryEntry extends ApiResponse {
   error?: string;
 }
 
+export type ThemePreference =
+  | "light"
+  | "dark"
+  | "system"
+  | "catppuccin-latte"
+  | "github-light"
+  | "rose-pine-dawn"
+  | "solarized-light"
+  | "lilypichu"
+  | "catppuccin-mocha"
+  | "nord"
+  | "rose-pine"
+  | "tokyo-night"
+  | "vencord";
+
 export interface Preferences {
-  theme: "light" | "dark" | "system";
+  theme: ThemePreference;
   fontFamily: "geist-mono" | "inter" | "poppins" | "roboto" | "source-sans";
   fontSize: "14" | "16" | "18";
   confirmDelete: boolean;
