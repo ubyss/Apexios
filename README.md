@@ -10,6 +10,7 @@
 </p>
 
 <p align="center">
+  <a href="https://github.com/ubyss/Apexios/releases/latest">Download</a> ·
   <a href="#privacidade">Privacidade</a> ·
   <a href="#segurança">Segurança</a> ·
   <a href="#uso-comercial">Uso comercial</a> ·
@@ -23,6 +24,20 @@ O **Apexios** é um aplicativo desktop para desenvolvimento e testes de HTTP. Vo
 ## Visão geral
 
 ![Tela inicial do Apexios](docs/screenshots/home.png)
+
+## Download
+
+Baixe a versão mais recente na página oficial de [Releases do GitHub](https://github.com/ubyss/Apexios/releases/latest).
+
+| Sistema | Instalador |
+| --- | --- |
+| Windows 10/11 | `.msi` (recomendado) ou `.exe` |
+| macOS | `.dmg` para Apple Silicon ou Intel |
+| Linux | `.AppImage`, `.deb` ou `.rpm` |
+
+Os instaladores são publicados automaticamente quando uma nova versão é marcada com uma tag no formato `v1.0.0`. Se a página ainda estiver vazia, a primeira release ainda não foi publicada.
+
+Importante: **Code > Download ZIP** baixa apenas o código-fonte. Para instalar o Apexios, use os arquivos `.exe`, `.msi`, `.dmg`, `.AppImage`, `.deb` ou `.rpm` disponíveis na página de [Releases](https://github.com/ubyss/Apexios/releases/latest).
 
 ## O que a aplicação faz
 
@@ -176,6 +191,17 @@ npm run tauri build
 ```
 
 Artefatos em `src-tauri/target/release/bundle`.
+
+### Publicar uma versão no GitHub
+
+Atualize a versão em `package.json` e `src-tauri/tauri.conf.json`, crie uma tag correspondente e envie-a para o GitHub:
+
+```bash
+git tag v0.1.0
+git push origin v0.1.0
+```
+
+O workflow do GitHub Actions compila os instaladores para cada sistema e os anexa automaticamente à release. Também é possível iniciar o workflow manualmente na aba **Actions** do repositório.
 
 ## Scripts
 
