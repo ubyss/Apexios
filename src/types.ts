@@ -59,6 +59,7 @@ export interface Collection {
   workspaceId: string;
   name: string;
   description: string;
+  icon?: string | null;
   variables: KeyValueRow[];
   auth: RequestAuth;
   createdAt: number;
@@ -78,6 +79,26 @@ export interface Environment {
   workspaceId: string;
   name: string;
   variables: KeyValueRow[];
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface MockRoute {
+  id: string;
+  method: HttpMethod;
+  path: string;
+  status: number;
+  headers: KeyValueRow[];
+  body: string;
+  enabled: boolean;
+}
+
+export interface MockServer {
+  id: string;
+  workspaceId: string;
+  name: string;
+  port: number;
+  routes: MockRoute[];
   createdAt: number;
   updatedAt: number;
 }
@@ -130,6 +151,8 @@ export interface PersistedState {
   requests: ApiRequest[];
   environments: Environment[];
   activeEnvironmentId: string | null;
+  mockServers: MockServer[];
+  activeMockServerId: string | null;
   history: HistoryEntry[];
   openTabs: string[];
   activeRequestId: string | null;

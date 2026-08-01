@@ -102,7 +102,7 @@ export function RequestWorkspace() {
         <div className="request-split" style={{ "--response-height": `${responseHeight}%` } as React.CSSProperties}>
           <section className="request-editor">
             <header className="request-titlebar">
-              <div className="request-path"><span className="request-path-collection"><FolderOpen size={15} strokeWidth={1.7} />{collection?.name ?? "Coleção"}</span><span className="request-path-separator" aria-hidden="true">/</span><input ref={titleInputRef} aria-label="Nome da requisição" value={request.name} style={{ width: `${Math.min(32, Math.max(4, request.name.length + 1))}ch` }} onChange={(event) => patch({ name: event.target.value })} /><IconButton className="request-title-edit" icon={Pencil} label="Editar nome da requisição" size="sm" onClick={() => { titleInputRef.current?.focus(); titleInputRef.current?.select(); }} /></div>
+              <div className="request-path"><span className="request-path-collection">{collection?.icon ? <img className="request-path-collection__icon" src={collection.icon} alt="" /> : <FolderOpen size={15} strokeWidth={1.7} />}{collection?.name ?? "Coleção"}</span><span className="request-path-separator" aria-hidden="true">/</span><input ref={titleInputRef} aria-label="Nome da requisição" value={request.name} style={{ width: `${Math.min(32, Math.max(4, request.name.length + 1))}ch` }} onChange={(event) => patch({ name: event.target.value })} /><IconButton className="request-title-edit" icon={Pencil} label="Editar nome da requisição" size="sm" onClick={() => { titleInputRef.current?.focus(); titleInputRef.current?.select(); }} /></div>
               <Button icon={Save} onClick={() => { setDirty(false); store.addToast("success", "Requisição salva"); }}>Salvar</Button>
             </header>
             <div className="request-urlbar">
@@ -111,7 +111,7 @@ export function RequestWorkspace() {
                 <input value={request.url} placeholder="https://api.exemplo.com/v1/recurso" spellCheck={false} onChange={(event) => patch({ url: event.target.value })} />
                 {urlResolution.missing.length > 0 && <span title={`Variáveis não encontradas: ${urlResolution.missing.join(", ")}`}><AlertTriangle size={14} /></span>}
               </div>
-              <Button tone="primary" className="send-button" onClick={() => void send()} disabled={loading}><Send size={14} />{loading ? "Enviando" : "Enviar"}<kbd>⌘↵</kbd></Button>
+              <Button tone="primary" className="send-button" onClick={() => void send()} disabled={loading}><Send size={14} />{loading ? "Enviando" : "Enviar"}</Button>
             </div>
             {urlResolution.missing.length > 0 && <div className="variable-warning"><AlertTriangle size={13} /> Variáveis não definidas: {urlResolution.missing.map((name) => <code key={name}>{`{{${name}}}`}</code>)}</div>}
             <nav className="editor-tabs">
@@ -162,7 +162,7 @@ function BodyEditor({ request, onChange }: { request: ApiRequest; onChange: (pat
     <Segmented items={BODY_TYPES} value={request.body.type} onChange={(type) => updateBody({ type })} className="body-segments" />
     {request.body.type === "none" ? <div className="inline-empty"><Code2 size={20} /><strong>Esta requisição não possui body</strong><p>Escolha um formato acima para adicionar conteúdo.</p></div>
       : ["form-data", "urlencoded"].includes(request.body.type) ? <KeyValueEditor rows={request.body.rows} onChange={(rows) => updateBody({ rows })} />
-      : <div className="code-editor"><div className="code-gutter">{request.body.content.split("\n").map((_, index) => <span key={index}>{index + 1}</span>)}</div><textarea value={request.body.content} onChange={(event) => updateBody({ content: event.target.value })} spellCheck={false} placeholder={request.body.type === "json" ? "{\n  \"name\": \"Appxios\"\n}" : request.body.type === "graphql" ? "query {\n  users { id name }\n}" : "Conteúdo da requisição"} /></div>}
+      : <div className="code-editor"><div className="code-gutter">{request.body.content.split("\n").map((_, index) => <span key={index}>{index + 1}</span>)}</div><textarea value={request.body.content} onChange={(event) => updateBody({ content: event.target.value })} spellCheck={false} placeholder={request.body.type === "json" ? "{\n  \"name\": \"Apexios\"\n}" : request.body.type === "graphql" ? "query {\n  users { id name }\n}" : "Conteúdo da requisição"} /></div>}
   </EditorSection>;
 }
 

@@ -232,7 +232,7 @@ export function parseCollectionImport(text: string, workspaceId: string): Import
   if (data?.info?.schema?.includes("schema.getpostman.com") || (data?.info && Array.isArray(data?.item))) {
     return importPostman(data, workspaceId);
   }
-  if (data?.format === "appxios.collection.v1" && data.collection) {
+  if ((data?.format === "apexios.collection.v1" || data?.format === "appxios.collection.v1") && data.collection) {
     const collectionId = createId("col");
     const folderMap = new Map<string, string>();
     for (const folder of data.folders ?? []) folderMap.set(folder.id, createId("folder"));
@@ -255,13 +255,13 @@ export function parseCollectionImport(text: string, workspaceId: string): Import
       })),
     };
   }
-  throw new Error("Formato não reconhecido. Use cURL, Appxios, Postman v2.1 ou OpenAPI em JSON.");
+  throw new Error("Formato não reconhecido. Use cURL, Apexios, Postman v2.1 ou OpenAPI em JSON.");
 }
 
 export function serializeCollection(collection: Collection, state: PersistedState) {
   return JSON.stringify(
     {
-      format: "appxios.collection.v1",
+      format: "apexios.collection.v1",
       exportedAt: new Date().toISOString(),
       collection,
       folders: state.folders.filter((folder) => folder.collectionId === collection.id),

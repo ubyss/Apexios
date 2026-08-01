@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type ButtonHTMLAttributes, type CSSPropert
 
 export function AppMark({ size = 30 }: { size?: number }) {
   return (
-    <div className="app-mark" style={{ width: size, height: size }} aria-label="Appxios">
+    <div className="app-mark" style={{ width: size, height: size }} aria-label="Apexios">
       <span>A</span>
     </div>
   );

@@ -4,28 +4,35 @@ import type {
   ApiResponse,
   Collection,
   Environment,
-  FolderNode,
   HistoryEntry,
-  KeyValueRow,
+  MockRoute,
+  MockServer,
   PersistedState,
   Preferences,
   ToastMessage,
   Workspace,
 } from "../types";
-import { blankRow, initialState, makeRequest, noAuth } from "../lib/defaults";
+import { blankRow, initialState, makeMockRoute, makeRequest, noAuth } from "../lib/defaults";
 import { createId } from "../lib/id";
 import { parseCollectionImport } from "../lib/importExport";
 
-const STORAGE_KEY = "appxios:state:v1";
+const STORAGE_KEY = "apexios:state:v1";
+const LEGACY_STORAGE_KEY = "appxios:state:v1";
 
 function loadState(): PersistedState {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    const raw = localStorage.getItem(STORAGE_KEY) ?? localStorage.getItem(LEGACY_STORAGE_KEY);
     if (!raw) return initialState;
     const saved = JSON.parse(raw) as Partial<PersistedState>;
+    if (!localStorage.getItem(STORAGE_KEY) && localStorage.getItem(LEGACY_STORAGE_KEY)) {
+      localStorage.setItem(STORAGE_KEY, raw);
+      localStorage.removeItem(LEGACY_STORAGE_KEY);
+    }
     return {
       ...initialState,
       ...saved,
+      mockServers: saved.mockServers ?? [],
+      activeMockServerId: saved.activeMockServerId ?? null,
       preferences: { ...initialState.preferences, ...saved.preferences },
       version: 1,
     };
@@ -64,6 +71,13 @@ interface StoreValue {
   updateEnvironment: (id: string, patch: Partial<Environment>) => void;
   deleteEnvironment: (id: string) => void;
   setActiveEnvironment: (id: string | null) => void;
+  createMockServer: (name: string) => string | null;
+  updateMockServer: (id: string, patch: Partial<MockServer>) => void;
+  deleteMockServer: (id: string) => void;
+  setActiveMockServer: (id: string | null) => void;
+  addMockRoute: (serverId: string) => string | null;
+  updateMockRoute: (serverId: string, routeId: string, patch: Partial<MockRoute>) => void;
+  deleteMockRoute: (serverId: string, routeId: string) => void;
   setResponse: (requestId: string, response: ApiResponse) => void;
   addHistory: (entry: HistoryEntry) => void;
   clearHistory: () => void;
@@ -133,6 +147,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
         workspaceId: current.activeWorkspaceId,
         name: name.trim() || "Nova coleção",
         description: "",
+        icon: null,
         variables: [blankRow()],
         auth: noAuth(),
         createdAt: now,
@@ -318,6 +333,80 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
   const updateEnvironment = useCallback((id: string, patch: Partial<Environment>) => setState((current) => ({ ...current, environments: current.environments.map((item) => item.id === id ? { ...item, ...patch, updatedAt: Date.now() } : item) })), []);
   const deleteEnvironment = useCallback((id: string) => setState((current) => ({ ...current, environments: current.environments.filter((item) => item.id !== id), activeEnvironmentId: current.activeEnvironmentId === id ? null : current.activeEnvironmentId })), []);
   const setActiveEnvironment = useCallback((id: string | null) => setState((current) => ({ ...current, activeEnvironmentId: id })), []);
+
+  const createMockServer = useCallback((name: string) => {
+    let id: string | null = null;
+    setState((current) => {
+      if (!current.activeWorkspaceId) return current;
+      id = createId("mock");
+      const now = Date.now();
+      const usedPorts = new Set(current.mockServers.map((item) => item.port));
+      let port = 4010;
+      while (usedPorts.has(port)) port += 1;
+      const server: MockServer = {
+        id,
+        workspaceId: current.activeWorkspaceId,
+        name: name.trim() || "Novo mock server",
+        port,
+        routes: [makeMockRoute()],
+        createdAt: now,
+        updatedAt: now,
+      };
+      return { ...current, mockServers: [...current.mockServers, server], activeMockServerId: id };
+    });
+    return id;
+  }, []);
+
+  const updateMockServer = useCallback((id: string, patch: Partial<MockServer>) => {
+    setState((current) => ({
+      ...current,
+      mockServers: current.mockServers.map((item) => item.id === id ? { ...item, ...patch, updatedAt: Date.now() } : item),
+    }));
+  }, []);
+
+  const deleteMockServer = useCallback((id: string) => {
+    setState((current) => ({
+      ...current,
+      mockServers: current.mockServers.filter((item) => item.id !== id),
+      activeMockServerId: current.activeMockServerId === id ? null : current.activeMockServerId,
+    }));
+  }, []);
+
+  const setActiveMockServer = useCallback((id: string | null) => setState((current) => ({ ...current, activeMockServerId: id })), []);
+
+  const addMockRoute = useCallback((serverId: string) => {
+    const route = makeMockRoute();
+    setState((current) => ({
+      ...current,
+      mockServers: current.mockServers.map((server) => server.id === serverId
+        ? { ...server, routes: [...server.routes, route], updatedAt: Date.now() }
+        : server),
+    }));
+    return route.id;
+  }, []);
+
+  const updateMockRoute = useCallback((serverId: string, routeId: string, patch: Partial<MockRoute>) => {
+    setState((current) => ({
+      ...current,
+      mockServers: current.mockServers.map((server) => server.id === serverId
+        ? {
+          ...server,
+          routes: server.routes.map((route) => route.id === routeId ? { ...route, ...patch } : route),
+          updatedAt: Date.now(),
+        }
+        : server),
+    }));
+  }, []);
+
+  const deleteMockRoute = useCallback((serverId: string, routeId: string) => {
+    setState((current) => ({
+      ...current,
+      mockServers: current.mockServers.map((server) => server.id === serverId
+        ? { ...server, routes: server.routes.filter((route) => route.id !== routeId), updatedAt: Date.now() }
+        : server),
+    }));
+  }, []);
+
   const setResponse = useCallback((requestId: string, response: ApiResponse) => setResponses((current) => ({ ...current, [requestId]: response })), []);
   const addHistory = useCallback((entry: HistoryEntry) => setState((current) => current.preferences.saveHistory ? { ...current, history: [entry, ...current.history].slice(0, 500) } : current), []);
   const clearHistory = useCallback(() => setState((current) => ({ ...current, history: [] })), []);
@@ -327,13 +416,15 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     state, responses, toasts, finishOnboarding, resetLocalData, createWorkspace, setActiveWorkspace, createCollection, updateCollection,
     renameCollection, duplicateCollection, deleteCollection, importCollection, createFolder, renameFolder, deleteFolder,
     createRequest, updateRequest, duplicateRequest, deleteRequest, moveRequest, openRequest, closeTab, toggleCollection,
-    toggleFolder, createEnvironment, updateEnvironment, deleteEnvironment, setActiveEnvironment, setResponse, addHistory,
-    clearHistory, updatePreferences, addToast, dismissToast,
+    toggleFolder, createEnvironment, updateEnvironment, deleteEnvironment, setActiveEnvironment,
+    createMockServer, updateMockServer, deleteMockServer, setActiveMockServer, addMockRoute, updateMockRoute, deleteMockRoute,
+    setResponse, addHistory, clearHistory, updatePreferences, addToast, dismissToast,
   }), [state, responses, toasts, finishOnboarding, resetLocalData, createWorkspace, setActiveWorkspace, createCollection, updateCollection,
     renameCollection, duplicateCollection, deleteCollection, importCollection, createFolder, renameFolder, deleteFolder,
     createRequest, updateRequest, duplicateRequest, deleteRequest, moveRequest, openRequest, closeTab, toggleCollection,
-    toggleFolder, createEnvironment, updateEnvironment, deleteEnvironment, setActiveEnvironment, setResponse, addHistory,
-    clearHistory, updatePreferences, addToast, dismissToast]);
+    toggleFolder, createEnvironment, updateEnvironment, deleteEnvironment, setActiveEnvironment,
+    createMockServer, updateMockServer, deleteMockServer, setActiveMockServer, addMockRoute, updateMockRoute, deleteMockRoute,
+    setResponse, addHistory, clearHistory, updatePreferences, addToast, dismissToast]);
 
   return <AppStore.Provider value={value}>{children}</AppStore.Provider>;
 }

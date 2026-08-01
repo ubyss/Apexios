@@ -28,7 +28,6 @@ const NAV: Array<{ view: AppView; label: string; icon: typeof House }> = [
 export function AppShell({ view, onViewChange, context, children }: { view: AppView; onViewChange: (view: AppView) => void; context: ReactNode; children: ReactNode }) {
   const { state, updatePreferences, toasts, dismissToast } = useAppStore();
   const [isImportOpen, setIsImportOpen] = useState(false);
-  const workspace = state.workspaces.find((item) => item.id === state.activeWorkspaceId);
   const isDarkTheme = state.preferences.theme === "dark" || (state.preferences.theme === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches);
 
   return (
@@ -51,13 +50,12 @@ export function AppShell({ view, onViewChange, context, children }: { view: AppV
         </aside>
         {view === "workspace" && <aside className="context-sidebar">
           <div className="sidebar-brand">
-            <div><span className="brand-symbol"><Boxes size={17} /></span><strong>Appxios</strong></div>
+            <div><span className="brand-symbol"><Boxes size={17} /></span><strong>Apexios</strong></div>
           </div>
-          <div className="sidebar-search"><Search size={13} /><input placeholder="Buscar no Appxios" /><kbd>⌘ K</kbd></div>
+          <div className="sidebar-search"><Search size={13} /><input placeholder="Buscar no Apexios" /><kbd>⌘ K</kbd></div>
           <div className="context-content">{context}</div>
           <div className="sidebar-footer">
-            <button onClick={() => setIsImportOpen(true)}><Import size={14} /> Importar</button>
-            <span>{workspace?.name ?? "Appxios local"}</span>
+            <button type="button" className="sidebar-footer__import" onClick={() => setIsImportOpen(true)}><Import size={14} /> Importar</button>
           </div>
         </aside>}
         <main className="main-surface">{children}</main>

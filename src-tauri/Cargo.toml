@@ -1,12 +1,12 @@
 [package]
-name = "appxios"
+name = "apexios"
 version = "0.1.0"
 description = "A complete desktop API client"
-authors = ["Appxios"]
+authors = ["Apexios"]
 edition = "2021"
 
 [lib]
-name = "appxios_lib"
+name = "apexios_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]
@@ -19,3 +19,4 @@ tauri = { version = "2", features = [] }
 tauri-plugin-dialog = "2"
 tauri-plugin-fs = "2"
 tauri-plugin-http = "2"
+tiny_http = "0.12"

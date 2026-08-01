@@ -19,7 +19,7 @@ export function Onboarding() {
       <section className="onboarding-shell">
         <div className="onboarding-brand">
           <AppMark size={40} />
-          <span>Appxios</span>
+          <span>Apexios</span>
         </div>
         <div className="onboarding-copy">
           <span className="eyebrow">API workspace</span>
@@ -52,7 +52,7 @@ export function Onboarding() {
           <aside><div className="preview-logo" /><div className="preview-line wide" /><div className="preview-line" /><div className="preview-line" /><div className="preview-line short" /></aside>
           <div className="preview-content">
             <div className="preview-tabs"><span /><span /><span /></div>
-            <div className="preview-url"><b>GET</b><span>https://api.appxios.dev/v1/projects</span><i /></div>
+            <div className="preview-url"><b>GET</b><span>https://api.apexios.dev/v1/projects</span><i /></div>
             <div className="preview-subtabs"><span /><span /><span /><span /></div>
             <div className="preview-response"><div /><div /><div /><div /><div /></div>
           </div>

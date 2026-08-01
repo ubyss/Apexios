@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Default capabilities for Appxios",
+  "description": "Default capabilities for Apexios",
   "windows": ["main"],
   "permissions": [
     "core:default",
@@ -15,6 +15,7 @@
     {
       "identifier": "http:allow-fetch",
       "allow": [{ "url": "http://**" }, { "url": "https://**" }]
-    }
+    },
+    "allow-mock-server"
   ]
 }

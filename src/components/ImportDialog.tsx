@@ -11,7 +11,7 @@ const SUPPORTED_FORMATS = [
   { label: "cURL", icon: Terminal },
   { label: "Postman", icon: FileJson },
   { label: "OpenAPI JSON", icon: Braces },
-  { label: "Appxios", icon: FileJson },
+  { label: "Apexios", icon: FileJson },
 ] as const;
 
 export function ImportDialog({ onClose }: ImportDialogProps) {

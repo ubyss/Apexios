@@ -1,3 +1,3 @@
 fn main() {
-    appxios_lib::run();
+    apexios_lib::run();
 }

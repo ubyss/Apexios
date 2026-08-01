@@ -1,58 +1,172 @@
-# Appxios
+<p align="center">
+  <img src="docs/apexios-icon.png" alt="Ícone do Apexios" width="128" height="128" />
+</p>
 
-Cliente desktop local para criar, organizar e testar APIs. O Appxios combina uma interface limpa com coleções, ambientes, histórico e visualização avançada de respostas — sem exigir conta e mantendo os dados no dispositivo.
+<h1 align="center">Apexios</h1>
 
-Construído com React, TypeScript e Tauri 2.
+<p align="center">
+  <strong>Cliente desktop local para criar, organizar e testar APIs</strong><br />
+  Sem conta. Sem nuvem obrigatória. Dados no seu dispositivo.
+</p>
+
+<p align="center">
+  <a href="#privacidade">Privacidade</a> ·
+  <a href="#segurança">Segurança</a> ·
+  <a href="#uso-comercial">Uso comercial</a> ·
+  <a href="#licença">Licença MIT</a>
+</p>
+
+---
+
+O **Apexios** é um aplicativo desktop para desenvolvimento e testes de HTTP. Você monta requisições, organiza coleções, gerencia ambientes, inspeciona respostas e sobe mocks locais — tudo processado no seu computador, com React, TypeScript e Tauri 2.
 
 ## Visão geral
 
-![Resposta Raw expandida no Appxios](docs/screenshots/response-raw-expanded.png)
+![Tela inicial do Apexios](docs/screenshots/home.png)
 
-## Principais recursos
+## O que a aplicação faz
 
-- Requisições `GET`, `POST`, `PUT`, `PATCH`, `DELETE`, `HEAD` e `OPTIONS`.
-- Query parameters, headers, body, timeout e redirecionamentos.
-- Autenticação No Auth, Bearer Token, Basic Auth e API Key.
-- Coleções, pastas recursivas, duplicação, exclusão e drag and drop.
-- Variáveis e autenticação herdáveis por coleção.
-- Ambientes com interpolação de `{{variáveis}}`.
-- Respostas em Preview, JSON, Raw, Headers e Cookies.
-- Coloração de sintaxe, busca com marcação, zoom, cópia e download da resposta.
-- Visualização de resposta expandida em tela cheia.
-- Histórico local, abas abertas e salvamento automático.
-- Importação de Postman v2.1, cURL, OpenAPI e arquivos do Appxios.
-- Exportação de coleções no formato Appxios.
-- Temas claro e escuro e personalização da tipografia.
+| Área | Detalhe |
+| --- | --- |
+| **Requisições** | `GET`, `POST`, `PUT`, `PATCH`, `DELETE`, `HEAD`, `OPTIONS` com query, headers, body, timeout e redirecionamentos |
+| **Autenticação** | Sem auth, Bearer Token, Basic Auth e API Key |
+| **Organização** | Workspaces, coleções, pastas recursivas, ícones personalizados, drag and drop e abas |
+| **Ambientes** | Variáveis `{{nome}}` e autenticação herdável por coleção |
+| **Respostas** | Preview, JSON com sintaxe, Raw, Headers, Cookies, busca, zoom, cópia, download e tela cheia |
+| **Histórico** | Registro local das execuções |
+| **Importação** | Postman v2.1, cURL, OpenAPI e formato nativo Apexios |
+| **Exportação** | Coleções no formato Apexios (`.apexios.json`) |
+| **Mocks** | Servidor HTTP local com rotas configuráveis (ambiente Tauri) |
+| **Aparência** | Temas claro/escuro e tipografia ajustável |
 
 ## Visualização de JSON
 
-![Resposta JSON formatada no Appxios](docs/screenshots/response-json.png)
+![Resposta JSON formatada no Apexios](docs/screenshots/response-json.png)
+
+## Privacidade
+
+O Apexios foi projetado para **privacidade por padrão**: o produto não exige cadastro, login ou conta na nuvem para funcionar.
+
+### O que coletamos
+
+**Nada.** O Apexios **não** coleta telemetria, analytics, dados de uso, endereço IP, identificadores de dispositivo nem conteúdo das suas requisições para servidores nossos.
+
+### Onde seus dados ficam
+
+- Workspaces, coleções, ambientes, histórico, mocks e preferências ficam **apenas no armazenamento local** do aplicativo (WebView / `localStorage` do Tauri).
+- Credenciais, tokens, cookies e bodies que você salvar em coleções ou ambientes permanecem **no seu disco**, sob o controle do sistema operacional e da conta de usuário da máquina.
+- Requisições HTTP vão **direto** do seu computador para o destino que você informar (ou para `127.0.0.1` no caso de mocks locais). Não há proxy Apexios intermediando o tráfego.
+
+### Compartilhamento
+
+- Exportações (coleções, capturas, arquivos `.apexios.json`) são geradas **por você**. Quem recebe o arquivo passa a ter acesso ao que estiver nele — inclusive segredos se você os tiver incluído.
+- O repositório e os instaladores oficiais **não** enviam seus dados de workspace para terceiros.
+
+### Apagamento
+
+- Você pode limpar dados locais pelas configurações do aplicativo.
+- Dados apagados dessa forma **podem não ser recuperáveis**. Faça exportações antes de resetar, se precisar de backup.
+
+### Responsabilidade do usuário
+
+Você é responsável por:
+
+- não incluir segredos em arquivos que serão versionados ou compartilhados;
+- cumprir leis e políticas aplicáveis aos dados e APIs que testa (LGPD, contratos, NDA, etc.);
+- proteger o acesso físico e lógico à máquina onde o Apexios está instalado.
+
+## Segurança
+
+### Modelo de confiança
+
+O Apexios é um **cliente HTTP de confiança total no usuário**: ele envia exatamente o que você configurar (URL, headers, body, autenticação). Trate-o como ferramenta de desenvolvimento, não como gateway corporativo com DLP ou auditoria centralizada.
+
+### Controles do aplicativo
+
+- Execução em processo desktop nativo (Tauri), com permissões declaradas em `src-tauri/capabilities`.
+- Persistência local; sem backend Apexios para login ou sincronização.
+- Diálogos internos para confirmações sensíveis (evitar prompts nativos do sistema quando possível).
+- Validação básica de URL (`http://` / `https://`) antes do envio.
+- Mocks escutam em endereço local (`127.0.0.1`); não exponha portas à rede sem entender o risco.
+
+### Boas práticas recomendadas
+
+1. **Não compartilhe** exports com tokens, senhas, cookies de sessão ou chaves de API.
+2. Use ambientes separados (dev / staging / prod) e revise variáveis antes de executar.
+3. Prefira HTTPS em APIs remotas; HTTP só quando o destino e a rede forem confiáveis.
+4. Mantenha o sistema operacional, WebView2 (Windows) e o Apexios atualizados.
+5. Evite versionar arquivos `.env` ou dumps de coleção com segredos (já há ignore de `.env` no Git).
+6. Em ambientes corporativos, alinhe o uso com as políticas de segurança da organização.
+
+### Limitações conhecidas
+
+- O aplicativo **não** substitui um cofre de senhas (password manager) nem criptografa o banco local com senha mestra.
+- Qualquer pessoa com acesso à sua sessão no sistema operacional pode, em princípio, ler dados locais do app.
+- Requisições para hosts maliciosos ou vulneráveis são responsabilidade de quem as dispara.
+- Servidores mock locais respondem conforme as rotas que você definir; não use-os como serviço público sem endurecimento adicional.
+
+### Divulgação responsável
+
+Se encontrar uma vulnerabilidade no Apexios, abra uma [issue](https://github.com/ubyss/Apexios/issues) **sem** publicar exploits públicos detalhados até haver correção, ou contate o mantenedor do repositório.
+
+## Uso comercial
+
+O Apexios é distribuído sob a licença **MIT** (ver [LICENSE](LICENSE)).
+
+### O que é permitido
+
+Sem necessidade de autorização adicional do projeto, você pode:
+
+- usar o Apexios em **atividades comerciais**, freelances, consultorias e empresas;
+- instalar em estações de trabalho de times de desenvolvimento, QA e suporte;
+- **modificar**, **redistribuir** e **incorporar** o código em produtos internos ou externos, desde que a licença MIT e o aviso de copyright sejam preservados conforme a LICENSE;
+- vender serviços, treinamentos ou suporte **em torno** do Apexios (o software em si continua sob MIT).
+
+### O que não está incluso
+
+- **Sem garantia**: o software é fornecido “como está”, sem garantias de adequação a um fim específico, disponibilidade ou ausência de defeitos.
+- **Sem SLA** oficial, suporte comercial obrigatório ou certificado de conformidade (SOC 2, ISO, etc.) oferecido por este repositório.
+- **Sem endosso**: o uso do nome “Apexios” em marketing de produtos derivados deve ser claro o suficiente para não sugerir afiliação oficial inexistente.
+- Você permanece responsável por licenças de terceiros, APIs testadas e conformidade legal do seu negócio.
+
+### Resumo prático
+
+| Uso | Permitido? |
+| --- | --- |
+| Uso interno na empresa | Sim |
+| Uso em projetos de clientes | Sim |
+| Redistribuir o binário / código | Sim (com aviso MIT) |
+| Cobrar por instalação ou suporte | Sim |
+| Exigir que o projeto Apexios suporte seu caso | Não |
+| Remover o aviso de copyright/MIT ao redistribuir | Não |
+
+Para o texto legal completo, consulte o arquivo [LICENSE](LICENSE).
 
 ## Instalação para desenvolvimento
 
 ### Requisitos
 
-- [Node.js](https://nodejs.org/) 20 ou superior.
-- [Rust](https://www.rust-lang.org/tools/install) com o toolchain estável.
-- Dependências do [Tauri 2](https://v2.tauri.app/start/prerequisites/) para o seu sistema operacional.
-- No Windows, Microsoft Edge WebView2 e ferramentas de compilação C++ do Visual Studio.
+- [Node.js](https://nodejs.org/) 20 ou superior
+- [Rust](https://www.rust-lang.org/tools/install) com toolchain estável
+- Pré-requisitos do [Tauri 2](https://v2.tauri.app/start/prerequisites/)
+- No Windows: Microsoft Edge WebView2 e ferramentas de compilação C++ do Visual Studio
 
-### Executar o aplicativo
+### Executar
 
 ```bash
-git clone https://github.com/ubyss/Appxios.git
-cd Appxios
+git clone https://github.com/ubyss/Apexios.git
+cd Apexios
 npm install
 npm run dev:tauri
 ```
 
-Para executar apenas a interface no navegador:
+Somente a interface no navegador (sem recursos nativos completos):
 
 ```bash
 npm run dev
 ```
 
-Algumas funções nativas, como requisições pelo plugin HTTP e controles da janela, dependem do ambiente Tauri.
+Algumas funções (HTTP pelo plugin Tauri, janela nativa, mocks) dependem do ambiente Tauri.
 
 ## Gerar um instalador
 
@@ -61,17 +175,17 @@ npm install
 npm run tauri build
 ```
 
-Os artefatos serão gerados dentro de `src-tauri/target/release/bundle`.
+Artefatos em `src-tauri/target/release/bundle`.
 
-## Scripts disponíveis
+## Scripts
 
 | Comando | Descrição |
 | --- | --- |
-| `npm run dev` | Inicia a interface com Vite. |
-| `npm run dev:tauri` | Inicia o aplicativo desktop em desenvolvimento. |
-| `npm run build` | Verifica o TypeScript e gera a interface de produção. |
-| `npm run tauri build` | Gera o aplicativo e os instaladores desktop. |
-| `npm run preview` | Visualiza localmente a interface compilada. |
+| `npm run dev` | Interface com Vite |
+| `npm run dev:tauri` | App desktop em desenvolvimento |
+| `npm run build` | Typecheck + build da interface |
+| `npm run tauri build` | App e instaladores |
+| `npm run preview` | Preview da interface compilada |
 
 ## Estrutura do projeto
 
@@ -86,37 +200,26 @@ src/
 src-tauri/
 ├── capabilities/    # Permissões do aplicativo desktop
 ├── icons/           # Ícones dos instaladores
-├── src/             # Inicialização nativa em Rust
-└── tauri.conf.json  # Configuração da janela e do bundle
+├── permissions/     # Permissões customizadas (ex.: mock server)
+├── src/             # Runtime nativo em Rust
+└── tauri.conf.json  # Janela e bundle
 ```
-
-## Dados e segurança
-
-Os workspaces, coleções, ambientes, histórico e preferências são armazenados localmente no WebView do Tauri.
-
-- Revise coleções antes de exportá-las ou compartilhá-las.
-- Não publique tokens, senhas, cookies ou chaves de API.
-- Evite versionar arquivos `.env`; eles já estão ignorados pelo Git.
-- Dados apagados ou redefinidos pelo aplicativo podem não ser recuperáveis.
 
 ## Importação
 
-O Appxios aceita arquivos compatíveis pela tela **Importar**. Após a importação, revise URLs, variáveis e credenciais antes de executar as requisições.
+Use a tela **Importar**. Após importar, revise URLs, variáveis e credenciais antes de executar.
 
 ## Tecnologias
 
-- React 18
-- TypeScript
-- Vite
-- Tauri 2
-- Rust
-- Lucide Icons
+- React 18 · TypeScript · Vite · Tauri 2 · Rust · Lucide Icons
 
 ## Contribuição
 
-1. Crie um fork do projeto.
-2. Abra uma branch para sua alteração.
-3. Faça commits objetivos.
-4. Abra um Pull Request explicando o problema e a solução.
+1. Faça um fork.
+2. Crie uma branch.
+3. Commits objetivos.
+4. Abra um Pull Request com contexto (e capturas se a UI mudar).
 
-Ao alterar a interface, inclua capturas de tela quando isso ajudar na revisão.
+## Licença
+
+Distribuído sob a licença [MIT](LICENSE).

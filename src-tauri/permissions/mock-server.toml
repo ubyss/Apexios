@@ -1,0 +1,8 @@
+[[permission]]
+identifier = "allow-mock-server"
+description = "Allows controlling the local mock HTTP server."
+commands.allow = [
+  "start_mock_server",
+  "stop_mock_server",
+  "sync_mock_routes"
+]

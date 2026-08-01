@@ -4,7 +4,7 @@ import { resolveVariables } from "./variables";
 
 type Fetcher = typeof globalThis.fetch;
 
-async function getFetcher(): Promise<Fetcher> {
+export async function getHttpFetcher(): Promise<Fetcher> {
   try {
     const tauriHttp = await import("@tauri-apps/plugin-http");
     return tauriHttp.fetch as Fetcher;
@@ -84,7 +84,7 @@ export async function executeRequest(request: ApiRequest, variables: Record<stri
   const started = performance.now();
 
   try {
-    const fetcher = await getFetcher();
+    const fetcher = await getHttpFetcher();
     const response = await fetcher(url.toString(), {
       method: request.method,
       headers,

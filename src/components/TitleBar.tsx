@@ -8,7 +8,7 @@ export function TitleBar() {
     <header className="app-titlebar" data-tauri-drag-region onDoubleClick={(event) => { if (!(event.target as HTMLElement).closest("button")) void appWindow.toggleMaximize(); }}>
       <div className="titlebar-brand" data-tauri-drag-region>
         <span className="titlebar-mark"><Boxes /></span>
-        <strong>Appxios</strong>
+        <strong>Apexios</strong>
       </div>
       <div className="titlebar-controls">
         <button type="button" aria-label="Minimizar" title="Minimizar" onClick={() => void appWindow.minimize()}><Minus /></button>
