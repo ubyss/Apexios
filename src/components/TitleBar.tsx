@@ -1,9 +1,28 @@
 import { Boxes, Minus, Square, X } from "lucide-react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-
-const appWindow = getCurrentWindow();
+import { isTauriRuntime } from "../lib/runtime";
+import { useAppStore } from "../store/AppStore";
+import { useEffect } from "react";
 
 export function TitleBar() {
+  const { saveNow, addToast } = useAppStore();
+  const appWindow = isTauriRuntime() ? getCurrentWindow() : null;
+  useEffect(() => {
+    if (!isTauriRuntime()) return;
+    let unlisten: (() => void) | undefined;
+    let active = true;
+    let closing = false;
+    void getCurrentWindow().onCloseRequested(async (event) => {
+      event.preventDefault();
+      if (closing) return;
+      closing = true;
+      try { await saveNow(); await getCurrentWindow().destroy(); }
+      catch { closing = false; }
+    }).then((stop) => { if (active) unlisten = stop; else stop(); }).catch((error: unknown) => addToast("error", "Falha ao configurar o fechamento da janela", String(error)));
+    return () => { active = false; unlisten?.(); };
+  }, [saveNow, addToast]);
+
+  if (!appWindow) return null;
   return (
     <header className="app-titlebar" data-tauri-drag-region onDoubleClick={(event) => { if (!(event.target as HTMLElement).closest("button")) void appWindow.toggleMaximize(); }}>
       <div className="titlebar-brand" data-tauri-drag-region>

@@ -1,16 +1,17 @@
 import type { ApiRequest, ApiResponse, KeyValueRow } from "../types";
 import { createId } from "./id";
 import { resolveVariables } from "./variables";
+import { invoke } from "@tauri-apps/api/core";
+import { isTauriRuntime } from "./runtime";
 
 type Fetcher = typeof globalThis.fetch;
 
 export async function getHttpFetcher(): Promise<Fetcher> {
-  try {
+  if (isTauriRuntime()) {
     const tauriHttp = await import("@tauri-apps/plugin-http");
     return tauriHttp.fetch as Fetcher;
-  } catch {
-    return globalThis.fetch.bind(globalThis);
   }
+  return globalThis.fetch.bind(globalThis);
 }
 
 function addEnabledRows(target: Headers, rows: KeyValueRow[], variables: Record<string, string>) {
@@ -65,6 +66,13 @@ function applyAuth(request: ApiRequest, url: URL, headers: Headers, variables: R
 }
 
 export async function executeRequest(request: ApiRequest, variables: Record<string, string>): Promise<ApiResponse> {
+  if (isTauriRuntime()) {
+    try {
+      return await invoke<ApiResponse>("execute_http_request", { request, variables });
+    } catch (error) {
+      throw new Error(typeof error === "string" ? error : "Não foi possível executar a requisição nativa.");
+    }
+  }
   const resolvedUrl = resolveVariables(request.url.trim(), variables).resolved;
   if (!/^https?:\/\//i.test(resolvedUrl)) throw new Error("Informe uma URL válida iniciando com http:// ou https://");
 

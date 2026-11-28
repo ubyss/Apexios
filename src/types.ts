@@ -141,6 +141,8 @@ export type ThemePreference =
 
 export interface Preferences {
   theme: ThemePreference;
+  lightPalette?: Exclude<ThemePreference, "system">;
+  darkPalette?: Exclude<ThemePreference, "system">;
   fontFamily: "geist-mono" | "inter" | "poppins" | "roboto" | "source-sans";
   fontSize: "14" | "16" | "18";
   confirmDelete: boolean;

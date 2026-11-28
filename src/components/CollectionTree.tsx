@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useRef, useState, type DragEvent, type KeyboardEvent, type MouseEvent } from "react";
+import { useEffect, useId, useRef, useState, type DragEvent, type KeyboardEvent, type MouseEvent } from "react";
 import { createPortal } from "react-dom";
 import {
   ChevronDown,
@@ -27,12 +27,13 @@ import { useAppStore } from "../store/AppStore";
 import { ConfirmDialog, PromptDialog } from "./AppDialog";
 import { Button, IconButton, Select } from "./ui";
 import { KeyValueEditor } from "./KeyValueEditor";
+import { useDialogFocus } from "./useDialogFocus";
 
 type MenuState = { x: number; y: number; type: "collection" | "folder" | "request"; id: string } | null;
 type RenameState = { type: NonNullable<MenuState>["type"]; id: string; name: string } | null;
 type DeleteState = { type: NonNullable<MenuState>["type"]; id: string; name: string } | null;
 
-export function CollectionTree() {
+export function CollectionTree({ onNavigate }: { onNavigate: () => void }) {
   const store = useAppStore();
   const { state } = store;
   const [search, setSearch] = useState("");
@@ -43,7 +44,11 @@ export function CollectionTree() {
   const [newCollectionName, setNewCollectionName] = useState("Nova coleção");
   const [renameTarget, setRenameTarget] = useState<RenameState>(null);
   const [deleteTarget, setDeleteTarget] = useState<DeleteState>(null);
-  const collections = useMemo(() => state.collections.filter((item) => item.workspaceId === state.activeWorkspaceId), [state.collections, state.activeWorkspaceId]);
+  const collections = state.collections;
+  const query = search.trim().toLocaleLowerCase();
+  const filteredCollections = collections.filter((collection) => !query || collection.name.toLocaleLowerCase().includes(query)
+    || state.requests.some((request) => request.collectionId === collection.id && `${request.name} ${request.method} ${request.url}`.toLocaleLowerCase().includes(query))
+    || state.folders.some((folder) => folder.collectionId === collection.id && folder.name.toLocaleLowerCase().includes(query)));
 
   const openMenu = (event: MouseEvent, type: NonNullable<MenuState>["type"], id: string) => {
     event.preventDefault();
@@ -112,17 +117,17 @@ export function CollectionTree() {
     }
     if (action === "settings" && type === "collection") setSettingsCollectionId(id);
     if (action === "duplicate" && type === "collection") store.duplicateCollection(id);
-    if (action === "duplicate" && type === "request") store.duplicateRequest(id);
+    if (action === "duplicate" && type === "request") { store.duplicateRequest(id); onNavigate(); }
     if (action === "folder" && type === "collection") store.createFolder(id);
     if (action === "folder" && type === "folder") {
       const folder = state.folders.find((item) => item.id === id);
       if (folder) store.createFolder(folder.collectionId, folder.id);
     }
     if (action === "request") {
-      if (type === "collection") store.createRequest(id, null);
+      if (type === "collection") { store.createRequest(id, null); onNavigate(); }
       if (type === "folder") {
         const folder = state.folders.find((item) => item.id === id);
-        if (folder) store.createRequest(folder.collectionId, id);
+        if (folder) { store.createRequest(folder.collectionId, id); onNavigate(); }
       }
     }
     if (action === "export" && type === "collection") {
@@ -146,11 +151,12 @@ export function CollectionTree() {
           <span>Nova</span>
         </button>
       </div>
-      <div className="tree-search"><Search size={12} /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Filtrar coleções" /></div>
+      <div className="tree-search"><Search size={12} /><input aria-label="Filtrar coleções e requisições" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Filtrar coleções e requisições" />{search && <IconButton icon={X} label="Limpar filtro" size="sm" onClick={() => setSearch("")} />}</div>
       <div className="tree-scroll" role="tree" aria-label="Coleções e requisições">
         {!collections.length ? (
-          <div className="tree-empty"><FolderPlus size={19} /><strong>Nenhuma coleção</strong><p>Use o botão abaixo para agrupar requisições por projeto ou serviço.</p></div>
-        ) : collections.map((collection) => <CollectionBranch key={collection.id} collection={collection} search={search} openMenu={openMenu} />)}
+          <div className="tree-empty"><FolderPlus size={19} /><strong>Nenhuma coleção</strong><p>Use o botão + acima para agrupar requisições por projeto ou serviço.</p></div>
+        ) : !filteredCollections.length ? <div className="tree-empty"><Search size={19} /><strong>Nenhum resultado</strong><p>Tente outro nome, método ou URL.</p></div>
+          : filteredCollections.map((collection) => <CollectionBranch key={collection.id} collection={collection} search={query} openMenu={openMenu} onNavigate={onNavigate} />)}
       </div>
       {menu && createPortal(
         <div className="context-menu" style={{ left: menu.x, top: menu.y }} onClick={(event) => event.stopPropagation()}>
@@ -167,7 +173,7 @@ export function CollectionTree() {
         document.body,
       )}
       {isCreatingCollection && <NewCollectionDialog name={newCollectionName} onNameChange={setNewCollectionName} onCreate={createCollection} onClose={() => setIsCreatingCollection(false)} />}
-      {editingCollectionId && <CollectionEditDialog collectionId={editingCollectionId} onClose={() => setEditingCollectionId(null)} />}
+      {editingCollectionId && <CollectionEditDialog onNavigate={onNavigate} collectionId={editingCollectionId} onClose={() => setEditingCollectionId(null)} />}
       {settingsCollectionId && <CollectionSettings collectionId={settingsCollectionId} onClose={() => setSettingsCollectionId(null)} />}
       {renameTarget && (
         <PromptDialog
@@ -208,6 +214,7 @@ function CollectionIconMark({ icon, size = 22 }: { icon?: string | null; size?: 
 }
 
 function NewCollectionDialog({ name, onNameChange, onCreate, onClose }: { name: string; onNameChange: (name: string) => void; onCreate: () => void; onClose: () => void }) {
+  const dialogRef = useDialogFocus<HTMLFormElement>();
   useEffect(() => {
     const closeOnEscape = (event: globalThis.KeyboardEvent) => event.key === "Escape" && onClose();
     window.addEventListener("keydown", closeOnEscape);
@@ -215,7 +222,7 @@ function NewCollectionDialog({ name, onNameChange, onCreate, onClose }: { name: 
   }, [onClose]);
 
   return <div className="modal-layer" onMouseDown={onClose}>
-    <form className="collection-create-modal" role="dialog" aria-modal="true" aria-labelledby="new-collection-title" onMouseDown={(event) => event.stopPropagation()} onSubmit={(event) => { event.preventDefault(); onCreate(); }}>
+    <form ref={dialogRef} className="collection-create-modal" role="dialog" aria-modal="true" aria-labelledby="new-collection-title" onMouseDown={(event) => event.stopPropagation()} onSubmit={(event) => { event.preventDefault(); onCreate(); }}>
       <header>
         <div><span>Nova coleção</span><h2 id="new-collection-title">Adicionar coleção</h2></div>
         <IconButton type="button" icon={X} label="Fechar" onClick={onClose} />
@@ -230,7 +237,8 @@ function NewCollectionDialog({ name, onNameChange, onCreate, onClose }: { name: 
   </div>;
 }
 
-function CollectionEditDialog({ collectionId, onClose }: { collectionId: string; onClose: () => void }) {
+function CollectionEditDialog({ collectionId, onClose, onNavigate }: { collectionId: string; onClose: () => void; onNavigate: () => void }) {
+  const dialogRef = useDialogFocus<HTMLDivElement>();
   const store = useAppStore();
   const collection = store.state.collections.find((item) => item.id === collectionId);
   const requests = store.state.requests.filter((item) => item.collectionId === collectionId).sort((a, b) => b.updatedAt - a.updatedAt);
@@ -295,7 +303,7 @@ function CollectionEditDialog({ collectionId, onClose }: { collectionId: string;
 
   return (
     <div className="modal-layer" onMouseDown={onClose}>
-      <div className="collectionEdit" role="dialog" aria-modal="true" aria-labelledby={titleId} onMouseDown={(event) => event.stopPropagation()}>
+      <div ref={dialogRef} className="collectionEdit" role="dialog" aria-modal="true" aria-labelledby={titleId} onMouseDown={(event) => event.stopPropagation()}>
         <header className="collectionEdit__header">
           <div>
             <span className="collectionEdit__eyebrow">Coleção</span>
@@ -368,7 +376,7 @@ function CollectionEditDialog({ collectionId, onClose }: { collectionId: string;
                 <strong>Requisições</strong>
                 <p>{requests.length} na coleção</p>
               </div>
-              <Button type="button" icon={Plus} onClick={() => store.createRequest(collection.id)}>Nova</Button>
+              <Button type="button" icon={Plus} onClick={() => { store.createRequest(collection.id); onClose(); onNavigate(); }}>Nova</Button>
             </header>
             {requests.length ? (
               <div className="collectionEdit__requestList">
@@ -379,6 +387,7 @@ function CollectionEditDialog({ collectionId, onClose }: { collectionId: string;
                     className="collectionEdit__requestItem"
                     onClick={() => {
                       store.openRequest(request.id);
+                      onNavigate();
                       onClose();
                     }}
                   >
@@ -406,6 +415,7 @@ function CollectionEditDialog({ collectionId, onClose }: { collectionId: string;
 }
 
 function CollectionSettings({ collectionId, onClose }: { collectionId: string; onClose: () => void }) {
+  const dialogRef = useDialogFocus<HTMLDivElement>();
   const store = useAppStore();
   const collection = store.state.collections.find((item) => item.id === collectionId);
   useEffect(() => {
@@ -417,7 +427,7 @@ function CollectionSettings({ collectionId, onClose }: { collectionId: string; o
   const auth = collection.auth;
   const updateAuth = (patch: Partial<typeof auth>) => store.updateCollection(collection.id, { auth: { ...auth, ...patch } });
   return <div className="modal-layer" onMouseDown={onClose}>
-    <div className="collection-modal" role="dialog" aria-modal="true" aria-label="Configuração da coleção" onMouseDown={(event) => event.stopPropagation()}>
+    <div ref={dialogRef} className="collection-modal" role="dialog" aria-modal="true" aria-label="Configuração da coleção" onMouseDown={(event) => event.stopPropagation()}>
       <header><div><span>Configuração da coleção</span><input value={collection.name} onChange={(event) => store.updateCollection(collection.id, { name: event.target.value })} /></div><IconButton icon={X} label="Fechar" onClick={onClose} /></header>
       <div className="modal-scroll">
         <label className="modal-field"><span>Descrição</span><textarea value={collection.description} onChange={(event) => store.updateCollection(collection.id, { description: event.target.value })} placeholder="Contexto e objetivo desta coleção" /></label>
@@ -436,20 +446,20 @@ function CollectionSettings({ collectionId, onClose }: { collectionId: string; o
 }
 
 function activateTreeNode(event: KeyboardEvent, action: () => void) {
+  if (event.target !== event.currentTarget) return;
   if (event.key === "Enter" || event.key === " ") {
     event.preventDefault();
     action();
   }
 }
 
-function CollectionBranch({ collection, search, openMenu }: { collection: Collection; search: string; openMenu: (event: MouseEvent, type: "collection" | "folder" | "request", id: string) => void }) {
+function CollectionBranch({ collection, search, openMenu, onNavigate }: { collection: Collection; search: string; onNavigate: () => void; openMenu: (event: MouseEvent, type: "collection" | "folder" | "request", id: string) => void }) {
   const store = useAppStore();
   const { state } = store;
   const expanded = state.expandedCollectionIds.includes(collection.id) || !!search;
   const rootFolders = state.folders.filter((item) => item.collectionId === collection.id && !item.parentId).sort((a, b) => a.order - b.order);
   const rootRequests = state.requests.filter((item) => item.collectionId === collection.id && !item.folderId);
-  const hasMatch = !search || collection.name.toLowerCase().includes(search.toLowerCase()) || state.requests.some((item) => item.collectionId === collection.id && (item.name + item.url).toLowerCase().includes(search.toLowerCase()));
-  if (!hasMatch) return null;
+  const childSearch = collection.name.toLocaleLowerCase().includes(search) ? "" : search;
   return (
     <div className="tree-collection">
       <div className="tree-node collection-node" role="treeitem" tabIndex={0} aria-expanded={expanded} onKeyDown={(event) => activateTreeNode(event, () => store.toggleCollection(collection.id))} onClick={() => store.toggleCollection(collection.id)} onContextMenu={(event) => openMenu(event, "collection", collection.id)} onDragOver={(event) => event.preventDefault()} onDrop={(event) => {
@@ -472,9 +482,9 @@ function CollectionBranch({ collection, search, openMenu }: { collection: Collec
         </button>
       </div>
       {expanded && <div className="tree-children">
-        {rootFolders.map((folder) => <FolderBranch key={folder.id} folder={folder} search={search} openMenu={openMenu} depth={0} />)}
-        {rootRequests.filter((request) => !search || (request.name + request.url).toLowerCase().includes(search.toLowerCase())).map((request) => (
-          <div key={request.id} className={`tree-node request-node ${state.activeRequestId === request.id ? "is-active" : ""}`} role="treeitem" tabIndex={0} draggable onKeyDown={(event) => activateTreeNode(event, () => store.openRequest(request.id))} onDragStart={(event) => event.dataTransfer.setData("application/apexios-request", request.id)} onClick={() => store.openRequest(request.id)} onContextMenu={(event) => openMenu(event, "request", request.id)}>
+        {rootFolders.map((folder) => <FolderBranch key={folder.id} folder={folder} search={childSearch} openMenu={openMenu} onNavigate={onNavigate} depth={0} />)}
+        {rootRequests.filter((request) => !childSearch || `${request.name} ${request.method} ${request.url}`.toLocaleLowerCase().includes(childSearch)).map((request) => (
+          <div key={request.id} className={`tree-node request-node ${state.activeRequestId === request.id ? "is-active" : ""}`} role="treeitem" tabIndex={0} draggable onKeyDown={(event) => activateTreeNode(event, () => { store.openRequest(request.id); onNavigate(); })} onDragStart={(event) => event.dataTransfer.setData("application/apexios-request", request.id)} onClick={() => { store.openRequest(request.id); onNavigate(); }} onContextMenu={(event) => openMenu(event, "request", request.id)}>
             <span className={`method-mini method-${request.method.toLowerCase()}`}>{request.method.slice(0, 3)}</span><span className="request-node__name">{request.name}</span>
           </div>
         ))}
@@ -483,12 +493,13 @@ function CollectionBranch({ collection, search, openMenu }: { collection: Collec
   );
 }
 
-function FolderBranch({ folder, search, openMenu, depth }: { folder: FolderNode; search: string; openMenu: (event: MouseEvent, type: "collection" | "folder" | "request", id: string) => void; depth: number }) {
+function FolderBranch({ folder, search, openMenu, depth, onNavigate }: { folder: FolderNode; search: string; onNavigate: () => void; openMenu: (event: MouseEvent, type: "collection" | "folder" | "request", id: string) => void; depth: number }) {
   const store = useAppStore();
   const { state } = store;
   const expanded = state.expandedFolderIds.includes(folder.id) || !!search;
   const folders = state.folders.filter((item) => item.parentId === folder.id).sort((a, b) => a.order - b.order);
   const requests = state.requests.filter((item) => item.folderId === folder.id);
+  const childSearch = folder.name.toLocaleLowerCase().includes(search) ? "" : search;
   return (
     <div className="tree-folder" style={{ "--depth": depth } as React.CSSProperties}>
       <div className="tree-node folder-node" role="treeitem" tabIndex={0} aria-expanded={expanded} onKeyDown={(event) => activateTreeNode(event, () => store.toggleFolder(folder.id))} onClick={() => store.toggleFolder(folder.id)} onContextMenu={(event) => openMenu(event, "folder", folder.id)} onDragOver={(event) => event.preventDefault()} onDrop={(event) => {
@@ -501,9 +512,9 @@ function FolderBranch({ folder, search, openMenu, depth }: { folder: FolderNode;
         {expanded ? <ChevronDown /> : <ChevronRight />}<Folder /><span>{folder.name}</span>
       </div>
       {expanded && <div className="tree-children">
-        {folders.map((child) => <FolderBranch key={child.id} folder={child} search={search} openMenu={openMenu} depth={depth + 1} />)}
-        {requests.filter((request) => !search || (request.name + request.url).toLowerCase().includes(search.toLowerCase())).map((request) => (
-          <div key={request.id} className={`tree-node request-node ${state.activeRequestId === request.id ? "is-active" : ""}`} role="treeitem" tabIndex={0} draggable onKeyDown={(event) => activateTreeNode(event, () => store.openRequest(request.id))} onDragStart={(event) => event.dataTransfer.setData("application/apexios-request", request.id)} onClick={() => store.openRequest(request.id)} onContextMenu={(event) => openMenu(event, "request", request.id)}>
+        {folders.map((child) => <FolderBranch key={child.id} folder={child} search={childSearch} openMenu={openMenu} onNavigate={onNavigate} depth={depth + 1} />)}
+        {requests.filter((request) => !childSearch || `${request.name} ${request.method} ${request.url}`.toLocaleLowerCase().includes(childSearch)).map((request) => (
+          <div key={request.id} className={`tree-node request-node ${state.activeRequestId === request.id ? "is-active" : ""}`} role="treeitem" tabIndex={0} draggable onKeyDown={(event) => activateTreeNode(event, () => { store.openRequest(request.id); onNavigate(); })} onDragStart={(event) => event.dataTransfer.setData("application/apexios-request", request.id)} onClick={() => { store.openRequest(request.id); onNavigate(); }} onContextMenu={(event) => openMenu(event, "request", request.id)}>
             <span className={`method-mini method-${request.method.toLowerCase()}`}>{request.method.slice(0, 3)}</span><span className="request-node__name">{request.name}</span>
           </div>
         ))}

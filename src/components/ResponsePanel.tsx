@@ -65,9 +65,13 @@ export function ResponsePanel({ response, loading, error }: { response?: ApiResp
   }, [expanded]);
 
   const copy = async () => {
-    await navigator.clipboard.writeText(displayed);
-    setCopied(true);
-    window.setTimeout(() => setCopied(false), 1200);
+    try {
+      await navigator.clipboard.writeText(displayed);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1200);
+    } catch {
+      addToast("error", "Não foi possível copiar a resposta", "Tente novamente ou baixe o conteúdo.");
+    }
   };
   const download = () => {
     if (!response) return;
@@ -90,25 +94,25 @@ export function ResponsePanel({ response, loading, error }: { response?: ApiResp
           <span>{response.time} ms</span><span>{formatBytes(response.size)}</span>
         </div>}
         <div className="response-tools">
-          <IconButton icon={ZoomOut} label="Diminuir zoom" onClick={() => updatePreferences({ responseZoom: Math.max(10, state.preferences.responseZoom - 1) })} />
+          <IconButton icon={ZoomOut} label="Diminuir zoom" disabled={state.preferences.responseZoom <= 10} onClick={() => updatePreferences({ responseZoom: Math.max(10, state.preferences.responseZoom - 1) })} />
           <span className="zoom-value">{state.preferences.responseZoom}px</span>
-          <IconButton icon={ZoomIn} label="Aumentar zoom" onClick={() => updatePreferences({ responseZoom: Math.min(20, state.preferences.responseZoom + 1) })} />
+          <IconButton icon={ZoomIn} label="Aumentar zoom" disabled={state.preferences.responseZoom >= 20} onClick={() => updatePreferences({ responseZoom: Math.min(20, state.preferences.responseZoom + 1) })} />
         </div>
       </header>
       <div className="response-tabs">
         {(["preview", "json", "raw", "headers", "cookies"] as ResponseTab[]).map((item) => <button key={item} className={tab === item ? "is-active" : ""} onClick={() => setTab(item)}>{({ preview: "Preview", json: "JSON", raw: "Raw", headers: `Headers${response ? ` (${response.headers.length})` : ""}`, cookies: "Cookies" } as Record<ResponseTab, string>)[item]}</button>)}
       </div>
       <div className="response-content">
-        <div className="response-content-actions">
-          <IconButton icon={Search} label="Buscar" onClick={() => setShowSearch(!showSearch)} />
+        {response && !loading && !error && <div className="response-content-actions">
+          <IconButton icon={Search} label="Buscar" aria-expanded={showSearch} onClick={() => { setShowSearch(!showSearch); if (showSearch) setSearch(""); }} />
           <div className={`response-inline-search ${showSearch ? "is-open" : ""}`}>
-            <input ref={searchInputRef} tabIndex={showSearch ? 0 : -1} value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Buscar na resposta" />
+            <input ref={searchInputRef} aria-label="Buscar na resposta" tabIndex={showSearch ? 0 : -1} value={search} onChange={(event) => setSearch(event.target.value)} onKeyDown={(event) => { if (event.key === "Escape") { event.stopPropagation(); setShowSearch(false); setSearch(""); } }} placeholder="Buscar na resposta" />
             <span>{search && displayed ? displayed.toLowerCase().split(search.toLowerCase()).length - 1 : 0}</span>
           </div>
           <IconButton icon={copied ? Check : Copy} label="Copiar resposta" onClick={copy} disabled={!response} />
           <IconButton icon={Download} label="Baixar resposta" onClick={download} disabled={!response} />
           <IconButton icon={expanded ? Minimize2 : Maximize2} label={expanded ? "Fechar tela expandida" : "Expandir resposta"} onClick={() => setExpanded(!expanded)} />
-        </div>
+        </div>}
         {loading ? <div className="response-loading"><i /><i /><i /><i /><i /><span>Aguardando resposta do servidor…</span></div>
           : error ? <div className="response-error"><span>Falha na requisição</span><strong>{error}</strong><p>Verifique a URL, a conexão e as configurações de autenticação.</p></div>
           : !response ? <EmptyState icon={RadioTower} title="Envie uma requisição" description="O status, o tempo e o conteúdo da resposta aparecerão aqui." />

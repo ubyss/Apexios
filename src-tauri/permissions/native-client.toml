@@ -1,0 +1,4 @@
+[[permission]]
+identifier = "allow-native-client"
+description = "Allows executing HTTP requests and managing the local Apexios workspace."
+commands.allow = ["execute_http_request", "load_app_state", "save_app_state", "reset_app_state"]

@@ -1,6 +1,7 @@
 import { useEffect, useId, useState } from "react";
 import { X } from "lucide-react";
 import { Button, IconButton } from "./ui";
+import { useDialogFocus } from "./useDialogFocus";
 
 type PromptDialogProps = {
   eyebrow?: string;
@@ -30,6 +31,7 @@ export function PromptDialog({
   const [value, setValue] = useState(initialValue);
   const titleId = useId();
   const inputId = useId();
+  const dialogRef = useDialogFocus<HTMLFormElement>();
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -48,6 +50,7 @@ export function PromptDialog({
   return (
     <div className="modal-layer" onMouseDown={onClose}>
       <form
+        ref={dialogRef}
         className="appDialog"
         role="dialog"
         aria-modal="true"
@@ -109,6 +112,7 @@ export function ConfirmDialog({
   onClose,
 }: ConfirmDialogProps) {
   const titleId = useId();
+  const dialogRef = useDialogFocus<HTMLDivElement>();
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -121,6 +125,7 @@ export function ConfirmDialog({
   return (
     <div className="modal-layer" onMouseDown={onClose}>
       <div
+        ref={dialogRef}
         className="appDialog"
         role="dialog"
         aria-modal="true"

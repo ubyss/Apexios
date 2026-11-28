@@ -1,4 +1,4 @@
-import { GripVertical, Plus, Trash2 } from "lucide-react";
+import { Plus, Trash2 } from "lucide-react";
 import type { KeyValueRow } from "../types";
 import { blankRow } from "../lib/defaults";
 import { IconButton } from "./ui";
@@ -13,15 +13,14 @@ export function KeyValueEditor({ rows, onChange, valueLabel = "Valor", compact =
   return (
     <div className={`kv-editor ${compact ? "is-compact" : ""}`}>
       <div className="kv-header"><span /><span>Chave</span><span>{valueLabel}</span>{!compact && <span>Descrição</span>}<span /></div>
-      {rows.map((row) => (
+      {rows.map((row, index) => (
         <div className="kv-row" key={row.id}>
           <label className="check-cell">
-            <input type="checkbox" checked={row.enabled} onChange={(event) => update(row.id, { enabled: event.target.checked })} />
-            <GripVertical size={12} />
+            <input type="checkbox" aria-label={`Ativar linha ${index + 1}`} checked={row.enabled} onChange={(event) => update(row.id, { enabled: event.target.checked })} />
           </label>
-          <input value={row.key} placeholder="chave" onChange={(event) => update(row.id, { key: event.target.value })} />
-          <input value={row.value} placeholder="valor" onChange={(event) => update(row.id, { value: event.target.value })} />
-          {!compact && <input value={row.description ?? ""} placeholder="descrição opcional" onChange={(event) => update(row.id, { description: event.target.value })} />}
+          <input aria-label={`Chave da linha ${index + 1}`} spellCheck={false} value={row.key} placeholder="chave" onChange={(event) => update(row.id, { key: event.target.value })} />
+          <input aria-label={`${valueLabel} da linha ${index + 1}`} spellCheck={false} value={row.value} placeholder="valor" onChange={(event) => update(row.id, { value: event.target.value })} />
+          {!compact && <input aria-label={`Descrição da linha ${index + 1}`} value={row.description ?? ""} placeholder="descrição opcional" onChange={(event) => update(row.id, { description: event.target.value })} />}
           <IconButton icon={Trash2} label="Remover linha" size="sm" onClick={() => remove(row.id)} />
         </div>
       ))}

@@ -19,7 +19,7 @@
 
 ---
 
-O **Apexios** é um aplicativo desktop para desenvolvimento e testes de HTTP. Você monta requisições, organiza coleções, gerencia ambientes, inspeciona respostas e sobe mocks locais — tudo processado no seu computador, com React, TypeScript e Tauri 2.
+O **Apexios** é um aplicativo desktop para desenvolvimento e testes de HTTP. Você monta requisições, organiza coleções, gerencia ambientes, inspeciona respostas e sobe mocks locais — tudo processado no seu computador. A interface usa React e TypeScript; o runtime Tauri 2 executa requisições HTTP, resolve variáveis e persiste os dados em Rust.
 
 ## Visão geral
 
@@ -52,7 +52,9 @@ Importante: **Code > Download ZIP** baixa apenas o código-fonte. Para instalar 
 | **Importação** | Postman v2.1, cURL, OpenAPI e formato nativo Apexios |
 | **Exportação** | Coleções no formato Apexios (`.apexios.json`) |
 | **Mocks** | Servidor HTTP local com rotas configuráveis (ambiente Tauri) |
-| **Aparência** | Temas claro/escuro e tipografia ajustável |
+| **Aparência** | Layout inspirado em Notion e shadcn/ui, temas claro/escuro/sistema, 12 paletas e fontes locais |
+| **Navegação** | Barra lateral, troca de workspace e busca de requisições, coleções e páginas com `Ctrl K` / `⌘ K` |
+| **Persistência nativa** | Arquivo local gerenciado por Rust, gravação atômica, backup e migração automática do armazenamento antigo |
 
 ## Visualização de JSON
 
@@ -68,7 +70,8 @@ O Apexios foi projetado para **privacidade por padrão**: o produto não exige c
 
 ### Onde seus dados ficam
 
-- Workspaces, coleções, ambientes, histórico, mocks e preferências ficam **apenas no armazenamento local** do aplicativo (WebView / `localStorage` do Tauri).
+- No desktop, workspaces, coleções, ambientes, histórico, mocks e preferências ficam em `workspace-v1.json`, na pasta de dados do aplicativo gerenciada pelo Tauri. O arquivo `workspace-v1.json.bak` mantém a versão anterior para recuperação.
+- Dados existentes no `localStorage` são migrados automaticamente no primeiro uso; a origem só é removida após o arquivo nativo ser salvo com sucesso. A visualização no navegador continua usando `localStorage`.
 - Credenciais, tokens, cookies e bodies que você salvar em coleções ou ambientes permanecem **no seu disco**, sob o controle do sistema operacional e da conta de usuário da máquina.
 - Requisições HTTP vão **direto** do seu computador para o destino que você informar (ou para `127.0.0.1` no caso de mocks locais). Não há proxy Apexios intermediando o tráfego.
 
@@ -76,6 +79,7 @@ O Apexios foi projetado para **privacidade por padrão**: o produto não exige c
 
 - Exportações (coleções, capturas, arquivos `.apexios.json`) são geradas **por você**. Quem recebe o arquivo passa a ter acesso ao que estiver nele — inclusive segredos se você os tiver incluído.
 - O repositório e os instaladores oficiais **não** enviam seus dados de workspace para terceiros.
+- As fontes são distribuídas junto com o app. A interface não precisa acessar Google Fonts ou outro serviço de fontes.
 
 ### Apagamento
 
@@ -181,7 +185,9 @@ Somente a interface no navegador (sem recursos nativos completos):
 npm run dev
 ```
 
-Algumas funções (HTTP pelo plugin Tauri, janela nativa, mocks) dependem do ambiente Tauri.
+No desktop, as requisições da API passam pelo comando Rust `execute_http_request`, com suporte a TLS, autenticação, timeout, redirecionamentos e bodies JSON, texto, GraphQL, formulário e multipart. No navegador, o envio usa `fetch` e está sujeito às regras de CORS. Janela nativa, arquivo de dados e mocks dependem do Tauri.
+
+As preferências são salvas automaticamente. O indicador da barra lateral mostra salvamento em andamento ou falha, e o fechamento normal da janela espera a gravação terminar. A redefinição de dados também remove o backup anterior.
 
 ## Gerar um instalador
 
@@ -230,6 +236,17 @@ src-tauri/
 ├── src/             # Runtime nativo em Rust
 └── tauri.conf.json  # Janela e bundle
 ```
+
+O runtime nativo está dividido em `http_client.rs` (execução HTTP e variáveis), `storage.rs` (dados locais e backup) e `mock_server.rs` (servidor de mocks). As permissões desses comandos são declaradas em `src-tauri/permissions` e liberadas para a janela principal em `src-tauri/capabilities/default.json`.
+
+Para verificar o código sem iniciar o aplicativo ou gerar instaladores:
+
+```bash
+npx tsc --noEmit
+cargo check --manifest-path src-tauri/Cargo.toml --locked
+```
+
+Essas verificações não executam testes nem substituem a compilação completa do instalador.
 
 ## Importação
 

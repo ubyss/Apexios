@@ -22,17 +22,28 @@ export function RequestWorkspace() {
   const request = state.requests.find((item) => item.id === state.activeRequestId);
   const tabs = state.openTabs.map((id) => state.requests.find((item) => item.id === id)).filter(Boolean) as ApiRequest[];
   const [editorTab, setEditorTab] = useState<RequestTab>("params");
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [pendingRequests, setPendingRequests] = useState<string[]>([]);
+  const [requestErrors, setRequestErrors] = useState<Record<string, string | null>>({});
+  const loading = !!request && pendingRequests.includes(request.id);
+  const error = request ? requestErrors[request.id] ?? null : null;
   const [dirty, setDirty] = useState(false);
   const [responseHeight, setResponseHeight] = useState(43);
   const saveTimer = useRef<number | undefined>(undefined);
   const titleInputRef = useRef<HTMLInputElement>(null);
 
+  const save = () => {
+    void store.saveNow().then(() => { setDirty(false); store.addToast("success", "Requisição salva"); }).catch(() => undefined);
+  };
+
   const activeEnvironment = state.environments.find((item) => item.id === state.activeEnvironmentId);
   const collection = request ? state.collections.find((item) => item.id === request.collectionId) : undefined;
   const variables = useMemo(() => rowsToVariables(collection?.variables ?? [], activeEnvironment?.variables ?? []), [collection, activeEnvironment]);
   const urlResolution = request ? resolveVariables(request.url, variables) : { resolved: "", missing: [] };
+
+  const newRequest = () => {
+    const collectionId = collection?.id ?? state.collections[0]?.id ?? store.createCollection("Minha primeira coleção");
+    if (collectionId) store.createRequest(collectionId);
+  };
 
   const patch = (updates: Partial<ApiRequest>) => {
     if (!request) return;
@@ -44,8 +55,9 @@ export function RequestWorkspace() {
 
   const send = async () => {
     if (!request || loading) return;
-    setLoading(true);
-    setError(null);
+    if (!request.url.trim()) { store.addToast("info", "Informe a URL da requisição"); return; }
+    setPendingRequests((current) => [...current, request.id]);
+    setRequestErrors((current) => ({ ...current, [request.id]: null }));
     try {
       const effectiveRequest = request.auth.type === "inherit" && collection ? { ...request, auth: collection.auth } : request;
       const response = await executeRequest(effectiveRequest, variables);
@@ -55,17 +67,18 @@ export function RequestWorkspace() {
       store.addToast("success", `${response.status} ${response.statusText || "Resposta recebida"}`, `${response.time} ms · ${response.size} bytes`);
     } catch (reason) {
       const message = reason instanceof Error ? reason.message : "Erro desconhecido";
-      setError(message);
+      setRequestErrors((current) => ({ ...current, [request.id]: message }));
       const now = Date.now();
       store.addHistory({ id: createId("history"), requestId: request.id, requestName: request.name, method: request.method, url: urlResolution.resolved, environmentId: state.activeEnvironmentId, status: 0, statusText: "Falha", time: 0, size: 0, headers: [], body: "", contentType: "text/plain", receivedAt: now, error: message });
       store.addToast("error", "Falha na requisição", message);
-    } finally { setLoading(false); }
+    } finally { setPendingRequests((current) => current.filter((id) => id !== request.id)); }
   };
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
+      if (document.querySelector('[aria-modal="true"]')) return;
       if ((event.ctrlKey || event.metaKey) && event.key === "Enter") { event.preventDefault(); void send(); }
-      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "s") { event.preventDefault(); setDirty(false); store.addToast("success", "Requisição salva"); }
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "s") { event.preventDefault(); save(); }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -90,25 +103,25 @@ export function RequestWorkspace() {
             {tab.id === request?.id && dirty && <i className="dirty-dot" />}
             <X className="request-tab-close" size={17} strokeWidth={1.8} onClick={(event) => { event.stopPropagation(); store.closeTab(tab.id); }} />
           </button>)}
-          <button className="request-new-tab" type="button" aria-label="Nova requisição" title="Nova requisição" onClick={() => store.createRequest()}>
+          <button className="request-new-tab" type="button" aria-label="Nova requisição" title="Nova requisição" onClick={newRequest}>
             <Plus size={18} strokeWidth={1.8} />
           </button>
         </div>
-        <div className="tab-actions"><span>{dirty ? "Salvando…" : request ? "Salvo localmente" : ""}</span></div>
+        <div className="tab-actions"><span>{store.persistenceStatus === "error" ? "Falha ao salvar" : dirty || store.persistenceStatus === "saving" ? "Salvando…" : request ? "Salvo localmente" : ""}</span></div>
       </div>
       {!request ? (
-        <EmptyState icon={Send} title="Abra ou crie uma requisição" description="Selecione uma requisição na coleção para começar a editar e enviar." action={<Button tone="primary" icon={Plus} onClick={() => store.createRequest()}>Nova requisição</Button>} />
+        <EmptyState icon={Send} title="Abra ou crie uma requisição" description="Selecione uma requisição na coleção para começar a editar e enviar." action={<Button tone="primary" icon={Plus} onClick={newRequest}>Nova requisição</Button>} />
       ) : (
         <div className="request-split" style={{ "--response-height": `${responseHeight}%` } as React.CSSProperties}>
           <section className="request-editor">
             <header className="request-titlebar">
               <div className="request-path"><span className="request-path-collection">{collection?.icon ? <img className="request-path-collection__icon" src={collection.icon} alt="" /> : <FolderOpen size={15} strokeWidth={1.7} />}{collection?.name ?? "Coleção"}</span><span className="request-path-separator" aria-hidden="true">/</span><input ref={titleInputRef} aria-label="Nome da requisição" value={request.name} style={{ width: `${Math.min(32, Math.max(4, request.name.length + 1))}ch` }} onChange={(event) => patch({ name: event.target.value })} /><IconButton className="request-title-edit" icon={Pencil} label="Editar nome da requisição" size="sm" onClick={() => { titleInputRef.current?.focus(); titleInputRef.current?.select(); }} /></div>
-              <Button icon={Save} onClick={() => { setDirty(false); store.addToast("success", "Requisição salva"); }}>Salvar</Button>
+              <Button icon={Save} onClick={save}>Salvar</Button>
             </header>
             <div className="request-urlbar">
               <Select value={request.method} ariaLabel="Método HTTP" className={`method-picker method-${request.method.toLowerCase()}`} options={METHODS.map((method) => ({ value: method, label: method, className: `method-${method.toLowerCase()}` }))} onChange={(method) => patch({ method })} />
               <div className={`url-input ${urlResolution.missing.length ? "has-error" : ""}`}>
-                <input value={request.url} placeholder="https://api.exemplo.com/v1/recurso" spellCheck={false} onChange={(event) => patch({ url: event.target.value })} />
+                <input aria-label="URL da requisição" value={request.url} placeholder="https://api.exemplo.com/v1/recurso" spellCheck={false} onChange={(event) => patch({ url: event.target.value })} />
                 {urlResolution.missing.length > 0 && <span title={`Variáveis não encontradas: ${urlResolution.missing.join(", ")}`}><AlertTriangle size={14} /></span>}
               </div>
               <Button tone="primary" className="send-button" onClick={() => void send()} disabled={loading}><Send size={14} />{loading ? "Enviando" : "Enviar"}</Button>
@@ -127,7 +140,7 @@ export function RequestWorkspace() {
             </div>
           </section>
           <div className="resize-handle horizontal" onPointerDown={beginResize}><span /></div>
-          <ResponsePanel response={responses[request.id]} loading={loading} error={error} />
+          <ResponsePanel key={request.id} response={responses[request.id]} loading={loading} error={error} />
         </div>
       )}
     </div>

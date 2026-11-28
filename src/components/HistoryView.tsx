@@ -21,7 +21,7 @@ export function HistoryView({ navigate }: { navigate: (view: AppView) => void })
       />
       <Panel className="history-panel">
         <div className="history-toolbar">
-          <div className="large-search"><Search size={14} /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Buscar por nome, método ou URL" /></div>
+          <div className="large-search"><Search size={14} /><input aria-label="Buscar no histórico" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Buscar por nome, método ou URL" /></div>
           <span>{entries.length} execuções</span>
         </div>
         {!entries.length ? (
@@ -30,7 +30,10 @@ export function HistoryView({ navigate }: { navigate: (view: AppView) => void })
           <div className="history-table">
             <div className="table-head"><span>Método</span><span>Requisição</span><span>Status</span><span>Tempo</span><span>Executado em</span></div>
             {entries.map((entry) => (
-              <button key={entry.id} className="history-table__row" onClick={() => { store.openRequest(entry.requestId); navigate("workspace"); }}>
+              <button key={entry.id} className="history-table__row" title={store.state.requests.some((request) => request.id === entry.requestId) ? "Abrir requisição" : "Esta requisição foi removida"} onClick={() => {
+                if (!store.state.requests.some((request) => request.id === entry.requestId)) { store.addToast("info", "Requisição removida", "O registro da execução continua disponível no histórico."); return; }
+                store.openRequest(entry.requestId); navigate("workspace");
+              }}>
                 <span className={`history-table__method method-label method-${entry.method.toLowerCase()}`}>{entry.method}</span>
                 <div className="history-table__request"><strong>{entry.requestName}</strong><code>{entry.url}</code></div>
                 <span className={`history-status ${entry.status >= 200 && entry.status < 400 ? "ok" : "error"}`}><i />{entry.status || "Falha"}</span>

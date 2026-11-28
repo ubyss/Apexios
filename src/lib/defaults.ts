@@ -56,8 +56,8 @@ export const initialState: PersistedState = {
   expandedCollectionIds: [],
   expandedFolderIds: [],
   preferences: {
-    theme: "light",
-    fontFamily: "geist-mono",
+    theme: "system",
+    fontFamily: "inter",
     fontSize: "16",
     confirmDelete: true,
     wordWrap: true,

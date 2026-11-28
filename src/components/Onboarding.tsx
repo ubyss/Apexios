@@ -1,12 +1,10 @@
-import { useRef, useState } from "react";
-import { ArrowRight, Boxes, Braces, FileUp, FolderKanban, Globe2, Plus } from "lucide-react";
+import { useRef } from "react";
+import { ArrowRight, Braces, FileUp, FolderKanban, Globe2 } from "lucide-react";
 import { useAppStore } from "../store/AppStore";
 import { AppMark, Button } from "./ui";
 
 export function Onboarding() {
   const { finishOnboarding, importCollection } = useAppStore();
-  const [name, setName] = useState("Meu workspace");
-  const [creating, setCreating] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
 
   const handleImport = async (file?: File) => {
@@ -22,7 +20,7 @@ export function Onboarding() {
           <span>Apexios</span>
         </div>
         <div className="onboarding-copy">
-          <span className="eyebrow">API workspace</span>
+          <span className="eyebrow">Cliente de APIs</span>
           <h1>Construa, teste e organize APIs em um só lugar.</h1>
           <p>Um cliente desktop rápido e local para transformar requisições dispersas em fluxos claros, reproduzíveis e prontos para o time.</p>
         </div>
@@ -32,16 +30,8 @@ export function Onboarding() {
           <article><span><Globe2 size={18} /></span><div><strong>Ambientes locais</strong><p>Troque contexto sem expor seus segredos.</p></div></article>
         </div>
         <div className="onboarding-actions">
-          {creating ? (
-            <div className="workspace-create-row">
-              <input autoFocus value={name} onChange={(event) => setName(event.target.value)} onKeyDown={(event) => event.key === "Enter" && finishOnboarding(name)} />
-              <Button tone="primary" onClick={() => finishOnboarding(name)}>Criar workspace <ArrowRight size={14} /></Button>
-            </div>
-          ) : (
-            <Button tone="primary" onClick={() => finishOnboarding(name)}>Começar <ArrowRight size={14} /></Button>
-          )}
+          <Button tone="primary" onClick={() => finishOnboarding()}>Começar <ArrowRight size={14} /></Button>
           <Button icon={FileUp} onClick={() => fileRef.current?.click()}>Importar arquivo</Button>
-          <Button tone="ghost" icon={creating ? Boxes : Plus} onClick={() => setCreating(!creating)}>Criar primeiro workspace</Button>
           <input ref={fileRef} type="file" accept=".json,.curl,.txt,application/json,text/plain" hidden onChange={(event) => handleImport(event.target.files?.[0])} />
         </div>
         <footer><span>Seus dados permanecem neste dispositivo.</span><span>Sem conta necessária</span></footer>

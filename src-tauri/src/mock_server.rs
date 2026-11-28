@@ -48,7 +48,10 @@ fn path_matches(pattern: &str, request_path: &str) -> bool {
     let pattern = normalize_path(pattern);
     let request_path = normalize_path(request_path);
     let pattern_parts: Vec<&str> = pattern.split('/').filter(|part| !part.is_empty()).collect();
-    let path_parts: Vec<&str> = request_path.split('/').filter(|part| !part.is_empty()).collect();
+    let path_parts: Vec<&str> = request_path
+        .split('/')
+        .filter(|part| !part.is_empty())
+        .collect();
     if pattern_parts.len() != path_parts.len() {
         return false;
     }
@@ -59,11 +62,14 @@ fn path_matches(pattern: &str, request_path: &str) -> bool {
 }
 
 fn find_route(routes: &[MockRouteDto], method: &str, path: &str) -> Option<MockRouteDto> {
-    routes.iter().find(|route| {
-        route.enabled
-            && route.method.eq_ignore_ascii_case(method)
-            && path_matches(&route.path, path)
-    }).cloned()
+    routes
+        .iter()
+        .find(|route| {
+            route.enabled
+                && route.method.eq_ignore_ascii_case(method)
+                && path_matches(&route.path, path)
+        })
+        .cloned()
 }
 
 fn cors_headers() -> Vec<Header> {
@@ -78,7 +84,10 @@ fn cors_headers() -> Vec<Header> {
     ]
 }
 
-fn with_headers(mut response: Response<Cursor<Vec<u8>>>, headers: Vec<Header>) -> Response<Cursor<Vec<u8>>> {
+fn with_headers(
+    mut response: Response<Cursor<Vec<u8>>>,
+    headers: Vec<Header>,
+) -> Response<Cursor<Vec<u8>>> {
     for header in headers {
         response = response.with_header(header);
     }
@@ -110,7 +119,8 @@ pub fn start_mock_server(port: u16, routes: Vec<MockRouteDto>) -> Result<String,
     let shared_routes = Arc::new(Mutex::new(routes));
     let addr = format!("127.0.0.1:{port}");
     let server = Arc::new(
-        Server::http(&addr).map_err(|error| format!("Não foi possível iniciar em {addr}: {error}"))?,
+        Server::http(&addr)
+            .map_err(|error| format!("Não foi possível iniciar em {addr}: {error}"))?,
     );
 
     let thread_stop = Arc::clone(&stop);

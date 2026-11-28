@@ -1,5 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import type { MockRoute } from "../types";
+import { isTauriRuntime } from "./runtime";
 
 export type MockRoutePayload = {
   method: string;
@@ -9,10 +10,6 @@ export type MockRoutePayload = {
   body: string;
   enabled: boolean;
 };
-
-function isTauriRuntime(): boolean {
-  return typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
-}
 
 export function toMockRoutePayload(routes: MockRoute[]): MockRoutePayload[] {
   return routes.map((route) => ({

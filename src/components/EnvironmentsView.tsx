@@ -8,7 +8,7 @@ import { KeyValueEditor } from "./KeyValueEditor";
 export function EnvironmentsView() {
   const store = useAppStore();
   const { state } = store;
-  const environments = state.environments.filter((item) => item.workspaceId === state.activeWorkspaceId);
+  const environments = state.environments;
   const active = environments.find((item) => item.id === state.activeEnvironmentId) ?? environments[0];
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [isDeleteOpen, setIsDeleteOpen] = useState(false);

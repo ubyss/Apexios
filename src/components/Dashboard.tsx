@@ -20,13 +20,14 @@ export function Dashboard({ navigate }: { navigate: (view: AppView) => void }) {
   const [isImportOpen, setIsImportOpen] = useState(false);
   const [isCreateCollectionOpen, setIsCreateCollectionOpen] = useState(false);
   const { state } = store;
-  const workspace = state.workspaces.find((item) => item.id === state.activeWorkspaceId);
-  const collections = state.collections.filter((item) => item.workspaceId === workspace?.id).sort((a, b) => b.updatedAt - a.updatedAt).slice(0, 4);
-  const recentRequests = state.requests.filter((request) => collections.some((collection) => collection.id === request.collectionId)).sort((a, b) => b.updatedAt - a.updatedAt).slice(0, 5);
-  const history = state.history.slice(0, 5);
+  const workspaceCollections = state.collections;
+  const workspaceRequests = state.requests.filter((request) => workspaceCollections.some((collection) => collection.id === request.collectionId));
+  const collections = [...workspaceCollections].sort((a, b) => b.updatedAt - a.updatedAt).slice(0, 4);
+  const recentRequests = [...workspaceRequests].sort((a, b) => b.updatedAt - a.updatedAt).slice(0, 5);
+  const history = state.history.filter((entry) => workspaceRequests.some((request) => request.id === entry.requestId)).slice(0, 5);
 
   const newRequest = () => {
-    let collectionId = state.collections.find((item) => item.workspaceId === state.activeWorkspaceId)?.id;
+    let collectionId: string | undefined = state.collections[0]?.id;
     if (!collectionId) collectionId = store.createCollection("Minha primeira coleção") ?? undefined;
     if (collectionId) {
       store.createRequest(collectionId);
@@ -36,7 +37,12 @@ export function Dashboard({ navigate }: { navigate: (view: AppView) => void }) {
 
   return (
     <div className="page dashboard-page">
-      <PageHeader eyebrow="Visão geral" title={`Olá, ${workspace?.name ?? "bem-vindo"}`} description="Acesse suas coleções e continue trabalhando de onde parou." actions={<div className="dashboard-header-actions"><Button icon={FileUp} onClick={() => setIsImportOpen(true)}>Importar</Button><Button tone="primary" icon={Plus} onClick={newRequest}>Nova requisição</Button></div>} />
+      <PageHeader eyebrow="Visão geral" title="Olá, bem-vindo" description="Acesse suas coleções e continue trabalhando de onde parou." actions={<div className="dashboard-header-actions"><Button icon={FileUp} onClick={() => setIsImportOpen(true)}>Importar</Button><Button tone="primary" icon={Plus} onClick={newRequest}>Nova requisição</Button></div>} />
+      <div className="dashboard-stats">
+        <div className="dashboard-stat"><span>Coleções</span><FolderKanban /><strong>{workspaceCollections.length}</strong><small>Organize por projeto ou serviço</small></div>
+        <div className="dashboard-stat"><span>Requisições</span><Send /><strong>{workspaceRequests.length}</strong><small>Seus endpoints em um só lugar</small></div>
+        <div className="dashboard-stat"><span>Ambientes</span><Gauge /><strong>{state.environments.length}</strong><small>Variáveis para cada contexto</small></div>
+      </div>
       {!collections.length && !history.length ? (
         <Panel className="welcome-empty">
           <div className="welcome-art"><div className="art-line" /><div className="art-request"><b>GET</b><span>/v1/hello</span><i /></div><div className="art-json"><span>{`{`}</span><em>"message"</em><span>: </span><strong>"Hello Apexios"</strong><span>{`}`}</span></div></div>

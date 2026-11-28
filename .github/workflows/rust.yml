@@ -1,4 +1,4 @@
-name: Rust
+name: Verificar Rust e interface
 
 on:
   push:
@@ -12,11 +12,25 @@ env:
 jobs:
   build:
 
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-22.04
 
     steps:
     - uses: actions/checkout@v4
-    - name: Build
-      run: cargo build --verbose
-    - name: Run tests
-      run: cargo test --verbose
+    - name: Instalar bibliotecas do Tauri
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
+    - uses: actions/setup-node@v4
+      with:
+        node-version: 20
+        cache: npm
+    - uses: dtolnay/rust-toolchain@stable
+    - uses: swatinem/rust-cache@v2
+      with:
+        workspaces: './src-tauri -> target'
+    - name: Instalar dependências da interface
+      run: npm ci
+    - name: Verificar TypeScript
+      run: npx tsc --noEmit
+    - name: Verificar Rust
+      run: cargo check --manifest-path src-tauri/Cargo.toml --locked

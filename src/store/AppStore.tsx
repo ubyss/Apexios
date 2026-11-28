@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type {
   ApiRequest,
   ApiResponse,
@@ -14,52 +14,27 @@ import type {
 } from "../types";
 import { blankRow, initialState, makeMockRoute, makeRequest, noAuth } from "../lib/defaults";
 import { createId } from "../lib/id";
+import { getThemeMode } from "../lib/themes";
 import { parseCollectionImport } from "../lib/importExport";
-import { isKnownTheme } from "../lib/themes";
-
-const STORAGE_KEY = "apexios:state:v1";
-const LEGACY_STORAGE_KEY = "appxios:state:v1";
-
-function loadState(): PersistedState {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY) ?? localStorage.getItem(LEGACY_STORAGE_KEY);
-    if (!raw) return initialState;
-    const saved = JSON.parse(raw) as Partial<PersistedState>;
-    if (!localStorage.getItem(STORAGE_KEY) && localStorage.getItem(LEGACY_STORAGE_KEY)) {
-      localStorage.setItem(STORAGE_KEY, raw);
-      localStorage.removeItem(LEGACY_STORAGE_KEY);
-    }
-    const preferences = { ...initialState.preferences, ...saved.preferences };
-    if (!isKnownTheme(preferences.theme)) {
-      preferences.theme = initialState.preferences.theme;
-    }
-    return {
-      ...initialState,
-      ...saved,
-      mockServers: saved.mockServers ?? [],
-      activeMockServerId: saved.activeMockServerId ?? null,
-      preferences,
-      version: 1,
-    };
-  } catch {
-    return initialState;
-  }
-}
+import { loadAppState, resetAppState, saveAppState } from "../lib/storage";
+import { Toasts } from "../components/ui";
+import { isTauriRuntime } from "../lib/runtime";
+import { getCurrentWindow } from "@tauri-apps/api/window";
 
 interface StoreValue {
   state: PersistedState;
+  persistenceStatus: "saved" | "saving" | "error";
+  saveNow: () => Promise<void>;
   responses: Record<string, ApiResponse>;
   toasts: ToastMessage[];
-  finishOnboarding: (workspaceName?: string) => void;
+  finishOnboarding: () => void;
   resetLocalData: () => void;
-  createWorkspace: (name: string) => string;
-  setActiveWorkspace: (id: string) => void;
   createCollection: (name: string) => string | null;
   updateCollection: (id: string, patch: Partial<Collection>) => void;
   renameCollection: (id: string, name: string) => void;
   duplicateCollection: (id: string) => void;
   deleteCollection: (id: string) => void;
-  importCollection: (text: string) => void;
+  importCollection: (text: string) => boolean;
   createFolder: (collectionId: string, parentId?: string | null) => string;
   renameFolder: (id: string, name: string) => void;
   deleteFolder: (id: string) => void;
@@ -94,14 +69,26 @@ interface StoreValue {
 const AppStore = createContext<StoreValue | null>(null);
 
 export function AppStoreProvider({ children }: { children: ReactNode }) {
-  const [state, setState] = useState<PersistedState>(loadState);
+  const [state, setState] = useState<PersistedState>(initialState);
+  const stateRef = useRef(state);
+  stateRef.current = state;
+  const [ready, setReady] = useState(false);
+  const initialization = useRef<Promise<PersistedState> | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [persistenceStatus, setPersistenceStatus] = useState<StoreValue["persistenceStatus"]>("saved");
   const [responses, setResponses] = useState<Record<string, ApiResponse>>({});
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
 
   useEffect(() => {
-    const timer = window.setTimeout(() => localStorage.setItem(STORAGE_KEY, JSON.stringify(state)), 180);
-    return () => clearTimeout(timer);
-  }, [state]);
+    let active = true;
+    initialization.current ??= loadAppState();
+    void initialization.current.then((saved) => {
+      if (active) { setState(saved); setReady(true); }
+    }).catch((error: unknown) => {
+      if (active) setLoadError(error instanceof Error ? error.message : String(error));
+    });
+    return () => { active = false; };
+  }, []);
 
   const addToast = useCallback((tone: ToastMessage["tone"], title: string, message?: string) => {
     const id = createId("toast");
@@ -111,36 +98,58 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
 
   const dismissToast = useCallback((id: string) => setToasts((items) => items.filter((item) => item.id !== id)), []);
 
-  const createWorkspace = useCallback((name: string) => {
-    const id = createId("ws");
-    const now = Date.now();
-    const workspace: Workspace = { id, name: name.trim() || "Meu workspace", description: "", createdAt: now, updatedAt: now };
-    setState((current) => ({ ...current, workspaces: [...current.workspaces, workspace], activeWorkspaceId: id }));
-    return id;
-  }, []);
+  const saveNow = useCallback(async () => {
+    const snapshot = stateRef.current;
+    setPersistenceStatus("saving");
+    try {
+      await saveAppState(snapshot);
+      if (stateRef.current === snapshot) setPersistenceStatus("saved");
+    } catch (error) {
+      setPersistenceStatus("error");
+      addToast("error", "Não foi possível salvar os dados", error instanceof Error ? error.message : String(error));
+      throw error;
+    }
+  }, [addToast]);
 
-  const finishOnboarding = useCallback((workspaceName = "Meu workspace") => {
+  useEffect(() => {
+    if (!ready) return;
+    setPersistenceStatus("saving");
+    const timer = window.setTimeout(() => { void saveNow().catch(() => undefined); }, 180);
+    return () => clearTimeout(timer);
+  }, [state, ready, saveNow]);
+
+  useEffect(() => {
+    if (!ready) return;
+    const flush = () => { void saveNow().catch(() => undefined); };
+    const onVisibility = () => { if (document.visibilityState === "hidden") flush(); };
+    window.addEventListener("pagehide", flush);
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      window.removeEventListener("pagehide", flush);
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
+  }, [ready, saveNow]);
+
+  const finishOnboarding = useCallback(() => {
     setState((current) => {
-      if (current.workspaces.length) return { ...current, onboarded: true };
+      if (current.workspaces.length) return { ...current, onboarded: true, activeWorkspaceId: current.activeWorkspaceId ?? current.workspaces[0].id };
       const now = Date.now();
       const id = createId("ws");
-      const workspace: Workspace = { id, name: workspaceName.trim() || "Meu workspace", description: "", createdAt: now, updatedAt: now };
+      const workspace: Workspace = { id, name: "Local", description: "", createdAt: now, updatedAt: now };
       return { ...current, onboarded: true, workspaces: [workspace], activeWorkspaceId: id };
     });
   }, []);
 
   const resetLocalData = useCallback(() => {
-    localStorage.removeItem(STORAGE_KEY);
-    setState({ ...initialState });
+    const cleared = { ...initialState };
+    stateRef.current = cleared;
+    setState(cleared);
     setResponses({});
-  }, []);
-
-  const setActiveWorkspace = useCallback((id: string) => {
-    setState((current) => {
-      const environment = current.environments.find((item) => item.workspaceId === id);
-      return { ...current, activeWorkspaceId: id, activeEnvironmentId: environment?.id ?? null, activeRequestId: null, openTabs: [] };
+    void resetAppState(cleared).catch((error: unknown) => {
+      setPersistenceStatus("error");
+      addToast("error", "Falha ao redefinir os dados", error instanceof Error ? error.message : String(error));
     });
-  }, []);
+  }, [addToast]);
 
   const createCollection = useCallback((name: string) => {
     const id = createId("col");
@@ -227,9 +236,11 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
           expandedCollectionIds: [...current.expandedCollectionIds, ...imported.collections.map((item) => item.id)],
         };
       });
-      addToast("success", "Coleção importada", "Itens e pastas foram adicionados ao workspace.");
+      addToast("success", "Coleção importada", "Itens e pastas foram adicionados às coleções.");
+      return true;
     } catch (error) {
       addToast("error", "Não foi possível importar", error instanceof Error ? error.message : "Arquivo inválido");
+      return false;
     }
   }, [addToast, state.activeWorkspaceId]);
 
@@ -274,7 +285,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
   const createRequest = useCallback((collectionId?: string, folderId: string | null = null) => {
     let createdId: string | null = null;
     setState((current) => {
-      const targetCollection = collectionId ?? current.collections.find((item) => item.workspaceId === current.activeWorkspaceId)?.id;
+      const targetCollection = collectionId ?? current.collections[0]?.id;
       if (!targetCollection) return current;
       const request = makeRequest(targetCollection, folderId);
       createdId = request.id;
@@ -415,23 +426,33 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
   const setResponse = useCallback((requestId: string, response: ApiResponse) => setResponses((current) => ({ ...current, [requestId]: response })), []);
   const addHistory = useCallback((entry: HistoryEntry) => setState((current) => current.preferences.saveHistory ? { ...current, history: [entry, ...current.history].slice(0, 500) } : current), []);
   const clearHistory = useCallback(() => setState((current) => ({ ...current, history: [] })), []);
-  const updatePreferences = useCallback((patch: Partial<Preferences>) => setState((current) => ({ ...current, preferences: { ...current.preferences, ...patch } })), []);
+  const updatePreferences = useCallback((patch: Partial<Preferences>) => setState((current) => {
+    const preferences = { ...current.preferences };
+    if (patch.theme !== undefined && preferences.theme !== "system") {
+      preferences[getThemeMode(preferences.theme) === "dark" ? "darkPalette" : "lightPalette"] = preferences.theme;
+    }
+    Object.assign(preferences, patch);
+    if (patch.theme !== undefined && patch.theme !== "system") {
+      preferences[getThemeMode(patch.theme) === "dark" ? "darkPalette" : "lightPalette"] = patch.theme;
+    }
+    return { ...current, preferences };
+  }), []);
 
   const value = useMemo<StoreValue>(() => ({
-    state, responses, toasts, finishOnboarding, resetLocalData, createWorkspace, setActiveWorkspace, createCollection, updateCollection,
+    state, persistenceStatus, saveNow, responses, toasts, finishOnboarding, resetLocalData, createCollection, updateCollection,
     renameCollection, duplicateCollection, deleteCollection, importCollection, createFolder, renameFolder, deleteFolder,
     createRequest, updateRequest, duplicateRequest, deleteRequest, moveRequest, openRequest, closeTab, toggleCollection,
     toggleFolder, createEnvironment, updateEnvironment, deleteEnvironment, setActiveEnvironment,
     createMockServer, updateMockServer, deleteMockServer, setActiveMockServer, addMockRoute, updateMockRoute, deleteMockRoute,
     setResponse, addHistory, clearHistory, updatePreferences, addToast, dismissToast,
-  }), [state, responses, toasts, finishOnboarding, resetLocalData, createWorkspace, setActiveWorkspace, createCollection, updateCollection,
+  }), [state, persistenceStatus, saveNow, responses, toasts, finishOnboarding, resetLocalData, createCollection, updateCollection,
     renameCollection, duplicateCollection, deleteCollection, importCollection, createFolder, renameFolder, deleteFolder,
     createRequest, updateRequest, duplicateRequest, deleteRequest, moveRequest, openRequest, closeTab, toggleCollection,
     toggleFolder, createEnvironment, updateEnvironment, deleteEnvironment, setActiveEnvironment,
     createMockServer, updateMockServer, deleteMockServer, setActiveMockServer, addMockRoute, updateMockRoute, deleteMockRoute,
     setResponse, addHistory, clearHistory, updatePreferences, addToast, dismissToast]);
 
-  return <AppStore.Provider value={value}>{children}</AppStore.Provider>;
+  return <AppStore.Provider value={value}>{ready ? children : <div className="startup-screen" role={loadError ? "alert" : "status"}>{isTauriRuntime() && <button className="startup-close" aria-label="Fechar Apexios" onClick={() => { void getCurrentWindow().close(); }}>×</button>}<span className="startup-logo">A</span><h1>{loadError ? "Não foi possível abrir seus dados" : "Abrindo suas coleções"}</h1><p>{loadError ?? "Tudo pronto para continuar de onde você parou."}</p>{loadError && <button className="button" onClick={() => window.location.reload()}>Tentar novamente</button>}</div>}<Toasts items={toasts} onDismiss={dismissToast} /></AppStore.Provider>;
 }
 
 export function useAppStore() {

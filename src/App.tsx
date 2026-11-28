@@ -5,7 +5,6 @@ import { useAppStore } from "./store/AppStore";
 import { Onboarding } from "./components/Onboarding";
 import { AppShell } from "./components/AppShell";
 import { CollectionTree } from "./components/CollectionTree";
-import { ContextNav } from "./components/ContextNav";
 import { Dashboard } from "./components/Dashboard";
 import { RequestWorkspace } from "./components/RequestWorkspace";
 import { EnvironmentsView } from "./components/EnvironmentsView";
@@ -15,8 +14,8 @@ import { SettingsView } from "./components/SettingsView";
 import { TitleBar } from "./components/TitleBar";
 
 const FONT_STACKS: Record<Preferences["fontFamily"], string> = {
-  "geist-mono": '"Geist Mono", "Cascadia Code", monospace',
-  inter: '"Inter", "Segoe UI", sans-serif',
+  "geist-mono": '"Geist Mono Variable", "Cascadia Code", monospace',
+  inter: '"Inter Variable", "Segoe UI", sans-serif',
   poppins: '"Poppins", "Segoe UI", sans-serif',
   roboto: '"Roboto", "Segoe UI", sans-serif',
   "source-sans": '"Source Sans 3", "Segoe UI", sans-serif',
@@ -30,7 +29,7 @@ export function App() {
     const root = document.documentElement;
     const query = window.matchMedia("(prefers-color-scheme: dark)");
     const applyTheme = () => {
-      const resolved = resolveThemeId(state.preferences.theme, query.matches);
+      const resolved = resolveThemeId(state.preferences.theme, query.matches, state.preferences);
       const definition = getThemeDefinition(resolved);
       root.dataset.theme = resolved;
       root.dataset.themeScheme = definition.scheme;
@@ -38,13 +37,13 @@ export function App() {
     applyTheme();
     query.addEventListener("change", applyTheme);
     return () => query.removeEventListener("change", applyTheme);
-  }, [state.preferences.theme]);
+  }, [state.preferences.theme, state.preferences.lightPalette, state.preferences.darkPalette]);
 
   useEffect(() => {
     const root = document.documentElement;
     const bodySize = Number(state.preferences.fontSize);
     root.style.setProperty("--font-sans", FONT_STACKS[state.preferences.fontFamily]);
-    root.style.setProperty("--mono", FONT_STACKS[state.preferences.fontFamily]);
+    root.style.setProperty("--mono", '"Geist Mono Variable", "Cascadia Code", monospace');
     root.style.setProperty("--font-size-caption", `${Math.max(12, bodySize - 4)}px`);
     root.style.setProperty("--font-size-body", `${bodySize}px`);
     root.style.setProperty("--font-size-title", `${bodySize + 8}px`);
@@ -61,5 +60,5 @@ export function App() {
     settings: <SettingsView />,
   }[view];
 
-  return <div className="app-window"><TitleBar /><div className="app-window-content"><AppShell view={view} onViewChange={setView} context={view === "workspace" ? <CollectionTree /> : <ContextNav view={view} />}>{content}</AppShell></div></div>;
+  return <div className="app-window"><TitleBar /><div className="app-window-content"><AppShell view={view} onViewChange={setView} context={<CollectionTree onNavigate={() => setView("workspace")} />}>{content}</AppShell></div></div>;
 }

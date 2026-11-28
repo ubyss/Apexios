@@ -12,7 +12,7 @@ const METHODS: HttpMethod[] = ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", 
 export function MocksView() {
   const store = useAppStore();
   const { state } = store;
-  const servers = state.mockServers.filter((item) => item.workspaceId === state.activeWorkspaceId);
+  const servers = state.mockServers;
   const active = servers.find((item) => item.id === state.activeMockServerId) ?? servers[0];
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [isDeleteOpen, setIsDeleteOpen] = useState(false);

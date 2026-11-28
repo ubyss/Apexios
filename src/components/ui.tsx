@@ -1,5 +1,5 @@
 import { Check, ChevronDown, X, type LucideIcon } from "lucide-react";
-import { useEffect, useRef, useState, type ButtonHTMLAttributes, type CSSProperties, type HTMLAttributes, type InputHTMLAttributes, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type CSSProperties, type HTMLAttributes, type InputHTMLAttributes, type ReactNode } from "react";
 
 export function AppMark({ size = 30 }: { size?: number }) {
   return (
@@ -16,7 +16,7 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 
 export function Button({ tone = "secondary", icon: Icon, children, className = "", ...props }: ButtonProps) {
   return (
-    <button className={`button button-${tone} ${className}`} {...props}>
+    <button type="button" className={`button button-${tone} ${className}`} {...props}>
       {Icon && <Icon size={14} strokeWidth={1.8} />}
       {children}
     </button>
@@ -31,7 +31,7 @@ interface IconButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 
 export function IconButton({ icon: Icon, label, size = "md", className = "", ...props }: IconButtonProps) {
   return (
-    <button className={`icon-button icon-button-${size} ${className}`} aria-label={label} title={label} {...props}>
+    <button type="button" className={`icon-button icon-button-${size} ${className}`} aria-label={label} title={label} {...props}>
       <Icon size={size === "sm" ? 13 : 16} strokeWidth={1.65} />
     </button>
   );
@@ -58,6 +58,8 @@ export function Select<T extends string>({ value, options, onChange, ariaLabel, 
 }) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const menuId = useId();
   const selected = options.find((option) => option.value === value);
 
   useEffect(() => {
@@ -66,31 +68,34 @@ export function Select<T extends string>({ value, options, onChange, ariaLabel, 
       if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
     };
     window.addEventListener("pointerdown", close);
+    const menu = rootRef.current?.querySelector('[role="listbox"]');
+    const initial = menu?.querySelector<HTMLButtonElement>('[aria-selected="true"]:not(:disabled)') ?? menu?.querySelector<HTMLButtonElement>('button:not(:disabled)');
+    initial?.focus();
     return () => window.removeEventListener("pointerdown", close);
   }, [open]);
 
-  const move = (direction: 1 | -1) => {
-    const enabled = options.filter((option) => !option.disabled);
-    const current = enabled.findIndex((option) => option.value === value);
-    const next = current < 0 ? 0 : (current + direction + enabled.length) % enabled.length;
-    if (enabled[next]) onChange(enabled[next].value);
-  };
-
-  return <div ref={rootRef} className={`custom-select ${open ? "is-open" : ""} ${className}`}>
-    <button type="button" className="custom-select-trigger" aria-label={ariaLabel} aria-haspopup="listbox" aria-expanded={open} onClick={() => setOpen(!open)} onKeyDown={(event) => {
-      if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+  return <div ref={rootRef} className={`custom-select ${open ? "is-open" : ""} ${className}`} onBlur={(event) => {
+    if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setOpen(false);
+  }} onKeyDown={(event) => {
+      if (["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) {
         event.preventDefault();
-        move(event.key === "ArrowDown" ? 1 : -1);
-        setOpen(true);
+        if (!open) { setOpen(true); return; }
+        const enabled = Array.from(rootRef.current?.querySelectorAll<HTMLButtonElement>('[role="option"]:not(:disabled)') ?? []);
+        if (!enabled.length) return;
+        const current = enabled.indexOf(document.activeElement as HTMLButtonElement);
+        const next = event.key === "Home" ? 0 : event.key === "End" ? enabled.length - 1 : (current + (event.key === "ArrowDown" ? 1 : -1) + enabled.length) % enabled.length;
+        enabled[next]?.focus();
       }
-      if (event.key === "Escape") setOpen(false);
+      if (event.key === "Escape" && open) { event.preventDefault(); event.stopPropagation(); setOpen(false); triggerRef.current?.focus(); }
     }}>
+    <button ref={triggerRef} type="button" className="custom-select-trigger" aria-label={ariaLabel} aria-haspopup="listbox" aria-controls={open ? menuId : undefined} aria-expanded={open} onClick={() => setOpen(!open)}>
       <span>{selected?.label ?? placeholder}</span><ChevronDown size={13} strokeWidth={1.7} />
     </button>
-    {open && <div className="custom-select-menu" role="listbox" aria-label={ariaLabel}>
+    {open && <div id={menuId} className="custom-select-menu" role="listbox" aria-label={ariaLabel}>
       {options.map((option) => <button type="button" role="option" aria-selected={option.value === value} disabled={option.disabled} className={`${option.value === value ? "is-selected" : ""} ${option.className ?? ""}`} key={option.value} onClick={() => {
         onChange(option.value);
         setOpen(false);
+        triggerRef.current?.focus();
       }}><span>{option.label}</span>{option.value === value && <Check size={12} strokeWidth={2} />}</button>)}
     </div>}
   </div>;
@@ -109,7 +114,7 @@ export function Segmented<T extends string>({ items, value, onChange, className 
   return (
     <div className={`segmented ${className}`} style={{ "--segment-count": items.length, "--segment-index": activeIndex } as CSSProperties}>
       {items.map((item) => (
-        <button type="button" className={item.value === value ? "is-active" : ""} key={item.value} onClick={() => onChange(item.value)}>
+        <button type="button" aria-pressed={item.value === value} className={item.value === value ? "is-active" : ""} key={item.value} onClick={() => onChange(item.value)}>
           {item.label}
         </button>
       ))}

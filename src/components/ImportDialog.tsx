@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type DragEvent } from "react";
 import { Braces, FileJson, Terminal, Upload, X } from "lucide-react";
 import { useAppStore } from "../store/AppStore";
 import { Button, IconButton } from "./ui";
+import { useDialogFocus } from "./useDialogFocus";
 
 interface ImportDialogProps {
   onClose: () => void;
@@ -15,7 +16,8 @@ const SUPPORTED_FORMATS = [
 ] as const;
 
 export function ImportDialog({ onClose }: ImportDialogProps) {
-  const { importCollection } = useAppStore();
+  const { importCollection, addToast } = useAppStore();
+  const dialogRef = useDialogFocus<HTMLElement>();
   const [content, setContent] = useState("");
   const [fileName, setFileName] = useState("");
   const fileRef = useRef<HTMLInputElement>(null);
@@ -28,8 +30,12 @@ export function ImportDialog({ onClose }: ImportDialogProps) {
 
   const loadFile = async (file?: File) => {
     if (!file) return;
-    setContent(await file.text());
-    setFileName(file.name);
+    try {
+      setContent(await file.text());
+      setFileName(file.name);
+    } catch {
+      addToast("error", "Não foi possível ler o arquivo", "Selecione o arquivo novamente ou cole o conteúdo.");
+    }
   };
 
   const handleDrop = (event: DragEvent<HTMLDivElement>) => {
@@ -39,12 +45,11 @@ export function ImportDialog({ onClose }: ImportDialogProps) {
 
   const submit = () => {
     if (!content.trim()) return;
-    importCollection(content);
-    onClose();
+    if (importCollection(content)) onClose();
   };
 
   return <div className="modal-layer" onMouseDown={onClose}>
-    <section className="import-modal" role="dialog" aria-modal="true" aria-labelledby="import-title" onMouseDown={(event) => event.stopPropagation()}>
+    <section ref={dialogRef} className="import-modal" role="dialog" aria-modal="true" aria-labelledby="import-title" onMouseDown={(event) => event.stopPropagation()}>
       <header>
         <div><span>Importação</span><h2 id="import-title">Importar requisições</h2></div>
         <IconButton type="button" icon={X} label="Fechar" onClick={onClose} />
